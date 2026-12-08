@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moving a Calculated Insight with Source Tracking</title>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --ink:#f1f5f9; --mute:#94a3b8; --accent:#38bdf8; --ok:#4ade80; --warn:#fbbf24; --line:#334155; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font-family:-apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .slide { display:none; min-height:100vh; padding:6vh 7vw 9vh; flex-direction:column; justify-content:center; }
+  .slide.active { display:flex; }
+  h1 { font-size:clamp(2rem,5vw,3.4rem); margin:0 0 .4em; line-height:1.15; }
+  h2 { font-size:clamp(1.6rem,3.6vw,2.6rem); margin:0 0 .6em; color:var(--accent); }
+  p, li { font-size:clamp(1.05rem,2vw,1.5rem); line-height:1.5; }
+  .sub { color:var(--mute); font-size:clamp(1.1rem,2.2vw,1.6rem); }
+  code { background:#0b1220; border:1px solid var(--line); padding:.05em .4em; border-radius:6px; font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.9em; }
+  .grid { display:grid; gap:18px; }
+  .g2 { grid-template-columns:repeat(2,1fr); } .g4 { grid-template-columns:repeat(4,1fr); }
+  @media (max-width:900px){ .g2,.g4{ grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px; }
+  .card h3 { margin:0 0 .3em; font-size:clamp(1.1rem,2vw,1.5rem); }
+  .card p { margin:.2em 0; font-size:clamp(.95rem,1.6vw,1.2rem); color:var(--mute); }
+  .badge { display:inline-block; width:2em; height:2em; line-height:2em; text-align:center; border-radius:50%; background:var(--accent); color:#06283d; font-weight:700; margin-right:.5em; }
+  .flow { display:flex; flex-wrap:wrap; gap:10px; align-items:stretch; }
+  .step { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; flex:1 1 150px; }
+  .step b { display:block; color:var(--accent); margin-bottom:.2em; }
+  .step span { color:var(--mute); font-size:clamp(.85rem,1.4vw,1.05rem); }
+  .step.write { border-color:var(--ok); } .step.write b { color:var(--ok); }
+  table { border-collapse:collapse; width:100%; font-size:clamp(.9rem,1.6vw,1.2rem); }
+  th, td { border:1px solid var(--line); padding:10px 12px; text-align:left; }
+  th { background:var(--card); color:var(--accent); }
+  td.w { color:var(--ok); font-weight:600; } td.n { color:var(--mute); }
+  .tag { color:var(--warn); font-weight:600; }
+  .cue { margin-top:1.2em; padding:14px 18px; border-left:5px solid var(--warn); background:#1c1a0f; border-radius:8px; }
+  #hud { position:fixed; right:18px; bottom:12px; color:var(--mute); font-size:.95rem; }
+  #hint { position:fixed; left:18px; bottom:12px; color:var(--mute); font-size:.95rem; }
+  @media print { .slide { display:flex !important; page-break-after:always; min-height:auto; } #hud,#hint { display:none; } body{ background:#fff; color:#000;} }
+</style>
+</head>
+<body>
+
+<section class="slide active">
+  <h1>Moving a Calculated Insight between orgs with Source Tracking</h1>
+  <p class="sub">DevOps for Data 360 &middot; live demo</p>
+  <p>Component: <code>CalculatedInsight: default.CI_On_GDPRDMO</code></p>
+  <p>Source org <code>st-dec2</code> &rarr; target org <code>st-tgt</code>, using the <code>sf</code> CLI and git</p>
+</section>
+
+<section class="slide">
+  <h2>The question</h2>
+  <p>You built a Calculated Insight in one org. How do you get <b>exactly that</b> into another org &mdash;</p>
+  <ul>
+    <li>without clicking it together again by hand,</li>
+    <li>with a record of what went across, that someone can review,</li>
+    <li>and knowing what changed, and where?</li>
+  </ul>
+  <p class="sub">Answer: retrieve it as files, commit it, deploy it. Source Tracking is how the CLI knows what changed.</p>
+</section>
+
+<section class="slide">
+  <h2>What we are moving</h2>
+  <div class="grid g2">
+    <div class="card"><h3>A definition file</h3><p><code>CI_On_GDPRDMO.json</code></p><p>The SQL expression, the type, the schedule.</p></div>
+    <div class="card"><h3>A meta file</h3><p><code>CI_On_GDPRDMO.meta.json</code></p><p>What it depends on (the data model objects it reads) and the output object it creates.</p></div>
+  </div>
+  <p class="sub">In the project: <code>force-app/main/default/d360/dataspace/default/calculatedInsights/</code></p>
+  <p>Nothing about the <i>data</i> moves. Only the definition does.</p>
+</section>
+
+<section class="slide">
+  <h2>Source Tracking in one idea</h2>
+  <ul>
+    <li>Every org keeps a change log called <b>SourceMember</b>: one row per component.</li>
+    <li>Each row has a <b>revision counter</b>. It goes up on every create, edit or delete, org-wide, and never goes down.</li>
+    <li>Each org counts on its own. Source and target numbers are unrelated. Nothing is copied between them.</li>
+    <li>The CLI keeps a <b>pointer file</b> in your project with two numbers per component:
+      <br><b>what the org says</b> and <b>what I last pulled</b>.</li>
+    <li>If the two differ, that component is a <b>remote change</b>.</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <h2>Four places we will watch</h2>
+  <div class="grid g4">
+    <div class="card"><h3><span class="badge">A</span>Source org</h3><p>SourceMember table. Written by the org itself.</p></div>
+    <div class="card"><h3><span class="badge">B</span>CLI pointer</h3><p><code>.sf/orgs/&lt;id&gt;/maxRevision.json</code>. Written by the CLI.</p></div>
+    <div class="card"><h3><span class="badge">C</span>Local project</h3><p>Files and git history. Written by retrieve and by you.</p></div>
+    <div class="card"><h3><span class="badge">D</span>Target org</h3><p>The CI list and its SourceMember rows. Written by deploy.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>The flow</h2>
+  <div class="flow">
+    <div class="step"><b>1 Look</b><span>Is it in source? In target?</span></div>
+    <div class="step"><b>2 Preview</b><span>What would come over?</span></div>
+    <div class="step write"><b>3 Retrieve</b><span>Org &rarr; files</span></div>
+    <div class="step write"><b>4 Commit</b><span>Files &rarr; git</span></div>
+    <div class="step"><b>5 Diff</b><span>Review what ships</span></div>
+    <div class="step"><b>6 Delta</b><span>Pick what goes</span></div>
+    <div class="step"><b>7 Deploy preview</b><span>Conflict check</span></div>
+    <div class="step write"><b>8 Deploy</b><span>Files &rarr; target</span></div>
+    <div class="step"><b>9 Verify</b><span>Target has it, source untouched</span></div>
+  </div>
+  <p class="sub">Green = the steps that write something.</p>
+</section>
+
+<section class="slide">
+  <h2>What each command writes</h2>
+  <table>
+    <tr><th>Command</th><th>Source org</th><th>CLI pointer</th><th>Files / git</th><th>Target org</th></tr>
+    <tr><td>queries, <code>git diff</code></td><td class="n">none</td><td class="n">none</td><td class="n">none</td><td class="n">none</td></tr>
+    <tr><td><code>retrieve preview</code></td><td class="n">none</td><td class="w">written</td><td class="n">none</td><td class="n">none</td></tr>
+    <tr><td><code>retrieve start</code></td><td class="n">none</td><td class="w">pulled = org's number</td><td class="w">2 files</td><td class="n">none</td></tr>
+    <tr><td><code>git commit</code></td><td class="n">none</td><td class="n">none</td><td class="w">1 commit</td><td class="n">none</td></tr>
+    <tr><td><code>deploy preview</code></td><td class="n">none</td><td class="n">target file created</td><td class="n">none</td><td class="n">none</td></tr>
+    <tr><td><code>deploy start</code></td><td class="n">none</td><td class="n">none</td><td class="n">none</td><td class="w">CI + new rows</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <h2>Three rules to remember</h2>
+  <div class="grid g2">
+    <div class="card"><h3>Only retrieve writes the files</h3><p>and sets the "pulled" number.</p></div>
+    <div class="card"><h3>Only commit writes git history</h3><p>git is local; no org knows about it.</p></div>
+    <div class="card"><h3>Only deploy writes an org</h3><p>and in this flow it is never the source.</p></div>
+    <div class="card"><h3>Diff is local</h3><p>It compares two commits. It is not a comparison with the target.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>Now the demo</h2>
+  <ul>
+    <li>Show that <code>CI_On_GDPRDMO</code> is in the source and not in the target</li>
+    <li>Look at SourceMember and the counters</li>
+    <li>Preview, retrieve &mdash; watch the two files appear</li>
+    <li>Commit, diff</li>
+    <li>Write the delta file, preview, deploy</li>
+    <li>Verify in the target</li>
+  </ul>
+  <div class="cue"><b>Switch to the terminal and the project folder tree now.</b></div>
+</section>
+
+<section class="slide">
+  <h2>Things that bite</h2>
+  <ul>
+    <li>Turn tracking on for the org <b>before the first retrieve</b>. It is stored in your local login, not in the org, and a new login loses it. Without it, "pulled" stays empty.</li>
+    <li>The Metadata API needs the org's <code>my.salesforce-com</code> host. The Lightning host returns 405.</li>
+    <li>Deploy returns before Data 360 finishes. Wait for the post-deploy flow to <b>Succeed</b>, and check with the job id.</li>
+    <li>The CI's input data model objects must already exist in the target. Preview does not check that; deploy would fail.</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <h2>What this demo does not cover</h2>
+  <p class="tag">Expected behaviour only, not demonstrated here:</p>
+  <ul>
+    <li>The CI already exists in the target: deploy makes it match; a conflict is raised only if the target changed since the CLI last recorded it.</li>
+    <li>The CI changed again in the source: its counter goes up, preview shows a remote change, retrieve overwrites the local files.</li>
+    <li>Deploying with <code>-m</code> or <code>-d</code> instead of a delta file, and <code>--dry-run</code>.</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <h2>Recap</h2>
+  <ul>
+    <li>Each org keeps a change log; the CLI keeps a pointer of what it pulled.</li>
+    <li>Retrieve &rarr; files. Commit &rarr; record. Deploy &rarr; target.</li>
+    <li>The delta file chooses exactly what goes.</li>
+    <li>The source is never written. Proof: the source rows are the same before and after.</li>
+  </ul>
+  <p class="sub">Questions?</p>
+</section>
+
+<div id="hint">&larr; &rarr; or click to move</div>
+<div id="hud"></div>
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  let i = 0;
+  const hud = document.getElementById('hud');
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => s.classList.toggle('active', k === i));
+    hud.textContent = (i + 1) + ' / ' + slides.length;
+    history.replaceState(null, '', '#' + (i + 1));
+  }
+  document.addEventListener('keydown', e => {
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); show(i + 1); }
+    if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); show(i - 1); }
+    if (e.key === 'Home') show(0);
+    if (e.key === 'End') show(slides.length - 1);
+  });
+  document.addEventListener('click', e => { show(e.clientX < window.innerWidth / 3 ? i - 1 : i + 1); });
+  show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+</script>
+</body>
+</html>
