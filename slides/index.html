@@ -5,193 +5,194 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Moving a Calculated Insight with Source Tracking</title>
 <style>
-  :root { --bg:#0f172a; --card:#1e293b; --ink:#f1f5f9; --mute:#94a3b8; --accent:#38bdf8; --ok:#4ade80; --warn:#fbbf24; --line:#334155; }
-  * { box-sizing: border-box; }
-  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font-family:-apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-  .slide { display:none; min-height:100vh; padding:6vh 7vw 9vh; flex-direction:column; justify-content:center; }
-  .slide.active { display:flex; }
-  h1 { font-size:clamp(2rem,5vw,3.4rem); margin:0 0 .4em; line-height:1.15; }
-  h2 { font-size:clamp(1.6rem,3.6vw,2.6rem); margin:0 0 .6em; color:var(--accent); }
-  p, li { font-size:clamp(1.05rem,2vw,1.5rem); line-height:1.5; }
-  .sub { color:var(--mute); font-size:clamp(1.1rem,2.2vw,1.6rem); }
-  code { background:#0b1220; border:1px solid var(--line); padding:.05em .4em; border-radius:6px; font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.9em; }
-  .grid { display:grid; gap:18px; }
-  .g2 { grid-template-columns:repeat(2,1fr); } .g4 { grid-template-columns:repeat(4,1fr); }
-  @media (max-width:900px){ .g2,.g4{ grid-template-columns:1fr; } }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px; }
-  .card h3 { margin:0 0 .3em; font-size:clamp(1.1rem,2vw,1.5rem); }
-  .card p { margin:.2em 0; font-size:clamp(.95rem,1.6vw,1.2rem); color:var(--mute); }
-  .badge { display:inline-block; width:2em; height:2em; line-height:2em; text-align:center; border-radius:50%; background:var(--accent); color:#06283d; font-weight:700; margin-right:.5em; }
-  .flow { display:flex; flex-wrap:wrap; gap:10px; align-items:stretch; }
-  .step { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; flex:1 1 150px; }
-  .step b { display:block; color:var(--accent); margin-bottom:.2em; }
-  .step span { color:var(--mute); font-size:clamp(.85rem,1.4vw,1.05rem); }
-  .step.write { border-color:var(--ok); } .step.write b { color:var(--ok); }
-  table { border-collapse:collapse; width:100%; font-size:clamp(.9rem,1.6vw,1.2rem); }
-  th, td { border:1px solid var(--line); padding:10px 12px; text-align:left; }
-  th { background:var(--card); color:var(--accent); }
-  td.w { color:var(--ok); font-weight:600; } td.n { color:var(--mute); }
-  .tag { color:var(--warn); font-weight:600; }
-  .cue { margin-top:1.2em; padding:14px 18px; border-left:5px solid var(--warn); background:#1c1a0f; border-radius:8px; }
-  #hud { position:fixed; right:18px; bottom:12px; color:var(--mute); font-size:.95rem; }
-  #hint { position:fixed; left:18px; bottom:12px; color:var(--mute); font-size:.95rem; }
-  @media print { .slide { display:flex !important; page-break-after:always; min-height:auto; } #hud,#hint { display:none; } body{ background:#fff; color:#000;} }
+  :root {
+    --bg:#0b1020; --panel:rgba(255,255,255,.06); --line:rgba(255,255,255,.14);
+    --ink:#f4f7ff; --mute:#9fb0d0; --blue:#5cc8ff; --violet:#a78bfa; --green:#4ade80; --amber:#fbbf24;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--ink);
+    font-family:Inter,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  body::before { content:""; position:fixed; inset:0; z-index:0;
+    background:radial-gradient(900px 600px at 15% 10%,rgba(92,200,255,.22),transparent 60%),
+               radial-gradient(800px 600px at 90% 90%,rgba(167,139,250,.22),transparent 60%); }
+  .deck { position:relative; z-index:1; height:100%; }
+  .slide { position:absolute; inset:0; padding:7vh 8vw 10vh; display:flex; flex-direction:column; justify-content:center;
+    opacity:0; transform:translateY(16px); pointer-events:none; transition:opacity .45s ease, transform .45s ease; }
+  .slide.active { opacity:1; transform:none; pointer-events:auto; }
+  .eyebrow { color:var(--blue); letter-spacing:.18em; text-transform:uppercase; font-size:clamp(.8rem,1.3vw,1rem); font-weight:700; margin-bottom:1.2vh; }
+  h1 { font-size:clamp(2.2rem,6vw,4.6rem); line-height:1.08; margin:0 0 2vh; letter-spacing:-.02em; }
+  h2 { font-size:clamp(1.8rem,4.2vw,3.2rem); line-height:1.12; margin:0 0 3vh; letter-spacing:-.01em; }
+  .grad { background:linear-gradient(90deg,var(--blue),var(--violet)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  p { font-size:clamp(1.05rem,2vw,1.55rem); line-height:1.5; margin:.4em 0; color:var(--mute); max-width:60ch; }
+  p b, li b { color:var(--ink); }
+  code { font-family:ui-monospace,Menlo,Consolas,monospace; background:rgba(0,0,0,.35); border:1px solid var(--line);
+    padding:.1em .45em; border-radius:8px; font-size:.88em; color:var(--blue); }
+  .pill { display:inline-block; border:1px solid var(--line); background:var(--panel); border-radius:999px; padding:.45em 1em; margin:.3em .4em .3em 0; font-size:clamp(.9rem,1.6vw,1.2rem); }
+  .row { display:flex; gap:2vw; flex-wrap:wrap; align-items:stretch; }
+  .card { flex:1 1 200px; background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:2.4vh 1.6vw; backdrop-filter:blur(6px); }
+  .card h3 { margin:0 0 .35em; font-size:clamp(1.2rem,2.2vw,1.8rem); }
+  .card p { font-size:clamp(.95rem,1.5vw,1.2rem); margin:.2em 0; }
+  .big { font-size:clamp(2.4rem,6vw,4.6rem); font-weight:800; line-height:1; letter-spacing:-.02em; }
+  .verbs { display:flex; align-items:center; gap:1.6vw; flex-wrap:wrap; }
+  .verb { flex:1 1 220px; text-align:center; background:var(--panel); border:1px solid var(--line); border-radius:24px; padding:4vh 1.5vw; }
+  .verb .big { display:block; margin-bottom:.15em; }
+  .verb span { color:var(--mute); font-size:clamp(1rem,1.7vw,1.3rem); }
+  .arrow { font-size:clamp(1.6rem,3vw,2.6rem); color:var(--mute); }
+  .meter { display:flex; gap:2vw; align-items:stretch; flex-wrap:wrap; }
+  .meter .card { text-align:center; }
+  .meter .big { display:block; }
+  .eq { align-self:center; font-size:clamp(1.8rem,3.4vw,3rem); color:var(--amber); }
+  .badge { display:inline-flex; width:1.9em; height:1.9em; border-radius:50%; align-items:center; justify-content:center; margin-right:.5em;
+    background:linear-gradient(135deg,var(--blue),var(--violet)); color:#071022; font-weight:800; }
+  .timeline { display:flex; flex-wrap:wrap; gap:1vw; }
+  .t { flex:1 1 130px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:1.6vh 1vw; text-align:center; }
+  .t b { display:block; font-size:clamp(1rem,1.7vw,1.35rem); }
+  .t span { color:var(--mute); font-size:clamp(.8rem,1.2vw,1rem); }
+  .t.w { border-color:var(--green); box-shadow:0 0 0 1px rgba(74,222,128,.25) inset; } .t.w b { color:var(--green); }
+  table { border-collapse:separate; border-spacing:0; width:100%; font-size:clamp(.9rem,1.6vw,1.25rem); overflow:hidden; border:1px solid var(--line); border-radius:16px; background:var(--panel); }
+  th,td { padding:1.2vh 1vw; text-align:left; border-bottom:1px solid var(--line); }
+  tr:last-child td { border-bottom:0; }
+  th { color:var(--blue); font-size:.85em; letter-spacing:.06em; text-transform:uppercase; }
+  .w { color:var(--green); font-weight:700; } .n { color:#6b7a99; }
+  .note { margin-top:2.4vh; font-size:clamp(.95rem,1.6vw,1.25rem); color:var(--amber); }
+  .cue { margin-top:3vh; display:inline-block; padding:1.4vh 1.6vw; border-radius:16px; border:1px solid var(--amber); background:rgba(251,191,36,.08); color:var(--amber); font-weight:700; font-size:clamp(1rem,1.8vw,1.4rem); }
+  ul { margin:0; padding:0; list-style:none; }
+  li { font-size:clamp(1.1rem,2.1vw,1.7rem); margin:1.2vh 0; color:var(--mute); }
+  li::before { content:"✓"; color:var(--green); margin-right:.6em; font-weight:800; }
+  #bar { position:fixed; left:0; top:0; height:4px; width:0; z-index:5; background:linear-gradient(90deg,var(--blue),var(--violet)); transition:width .35s ease; }
+  #hud { position:fixed; right:22px; bottom:14px; z-index:5; color:var(--mute); font-size:.95rem; }
+  #hint { position:fixed; left:22px; bottom:14px; z-index:5; color:#6b7a99; font-size:.95rem; }
+  @media (prefers-reduced-motion:reduce) { .slide,#bar { transition:none; } }
+  @media print { html,body{overflow:visible;background:#fff;color:#000;} body::before,#bar,#hud,#hint{display:none;}
+    .slide{position:static;opacity:1;transform:none;page-break-after:always;min-height:100vh;} p,li,.verb span,.t span{color:#333;} }
 </style>
 </head>
 <body>
+<div id="bar"></div>
+<main class="deck">
 
-<section class="slide active">
-  <h1>Moving a Calculated Insight between orgs with Source Tracking</h1>
-  <p class="sub">DevOps for Data 360 &middot; live demo</p>
-  <p>Component: <code>CalculatedInsight: default.CI_On_GDPRDMO</code></p>
-  <p>Source org <code>st-dec2</code> &rarr; target org <code>st-tgt</code>, using the <code>sf</code> CLI and git</p>
-</section>
+  <section class="slide active">
+    <div class="eyebrow">DevOps for Data 360 &middot; live demo</div>
+    <h1>Moving a <span class="grad">Calculated Insight</span><br>between orgs</h1>
+    <p>With Source Tracking, the <code>sf</code> CLI and git.</p>
+    <div>
+      <span class="pill">Component &nbsp;<code>CI_On_GDPRDMO</code></span>
+      <span class="pill">From &nbsp;<code>st-dec2</code></span>
+      <span class="pill">To &nbsp;<code>st-tgt</code></span>
+    </div>
+  </section>
 
-<section class="slide">
-  <h2>The question</h2>
-  <p>You built a Calculated Insight in one org. How do you get <b>exactly that</b> into another org &mdash;</p>
-  <ul>
-    <li>without clicking it together again by hand,</li>
-    <li>with a record of what went across, that someone can review,</li>
-    <li>and knowing what changed, and where?</li>
-  </ul>
-  <p class="sub">Answer: retrieve it as files, commit it, deploy it. Source Tracking is how the CLI knows what changed.</p>
-</section>
+  <section class="slide">
+    <div class="eyebrow">The idea</div>
+    <h2>Three moves. One <span class="grad">reviewable</span> change.</h2>
+    <div class="verbs">
+      <div class="verb"><span class="big grad">Retrieve</span><span>org &rarr; files</span></div>
+      <div class="arrow">&rarr;</div>
+      <div class="verb"><span class="big grad">Commit</span><span>files &rarr; git record</span></div>
+      <div class="arrow">&rarr;</div>
+      <div class="verb"><span class="big grad">Deploy</span><span>files &rarr; target org</span></div>
+    </div>
+    <p style="margin-top:3vh">A Calculated Insight is two files: its <b>definition</b> (SQL, type, schedule) and a <b>meta</b> file (what it reads, what it outputs). Only the definition moves, never the data.</p>
+  </section>
 
-<section class="slide">
-  <h2>What we are moving</h2>
-  <div class="grid g2">
-    <div class="card"><h3>A definition file</h3><p><code>CI_On_GDPRDMO.json</code></p><p>The SQL expression, the type, the schedule.</p></div>
-    <div class="card"><h3>A meta file</h3><p><code>CI_On_GDPRDMO.meta.json</code></p><p>What it depends on (the data model objects it reads) and the output object it creates.</p></div>
-  </div>
-  <p class="sub">In the project: <code>force-app/main/default/d360/dataspace/default/calculatedInsights/</code></p>
-  <p>Nothing about the <i>data</i> moves. Only the definition does.</p>
-</section>
+  <section class="slide">
+    <div class="eyebrow">Source Tracking</div>
+    <h2>How does the CLI know <span class="grad">what changed</span>?</h2>
+    <div class="meter">
+      <div class="card"><span class="big grad">Org says</span><p>The org's change log (<b>SourceMember</b>) gives each component a revision counter. It only goes up.</p></div>
+      <div class="eq">&ne;</div>
+      <div class="card"><span class="big grad">I pulled</span><p>The CLI's pointer file remembers the counter it last retrieved.</p></div>
+    </div>
+    <p style="margin-top:3vh">When the two numbers differ, the component is a <b>remote change</b>. Each org counts on its own; nothing is copied between orgs.</p>
+  </section>
 
-<section class="slide">
-  <h2>Source Tracking in one idea</h2>
-  <ul>
-    <li>Every org keeps a change log called <b>SourceMember</b>: one row per component.</li>
-    <li>Each row has a <b>revision counter</b>. It goes up on every create, edit or delete, org-wide, and never goes down.</li>
-    <li>Each org counts on its own. Source and target numbers are unrelated. Nothing is copied between them.</li>
-    <li>The CLI keeps a <b>pointer file</b> in your project with two numbers per component:
-      <br><b>what the org says</b> and <b>what I last pulled</b>.</li>
-    <li>If the two differ, that component is a <b>remote change</b>.</li>
-  </ul>
-</section>
+  <section class="slide">
+    <div class="eyebrow">What we will watch</div>
+    <h2>Four places, <span class="grad">one writer</span> each</h2>
+    <div class="row">
+      <div class="card"><h3><span class="badge">A</span>Source org</h3><p>SourceMember log</p><p><b>Written by:</b> the org</p></div>
+      <div class="card"><h3><span class="badge">B</span>CLI pointer</h3><p><code>.sf/orgs/&hellip;/maxRevision.json</code></p><p><b>Written by:</b> the CLI</p></div>
+      <div class="card"><h3><span class="badge">C</span>Local project</h3><p>Files and git history</p><p><b>Written by:</b> retrieve, you</p></div>
+      <div class="card"><h3><span class="badge">D</span>Target org</h3><p>The insight and its log rows</p><p><b>Written by:</b> deploy</p></div>
+    </div>
+  </section>
 
-<section class="slide">
-  <h2>Four places we will watch</h2>
-  <div class="grid g4">
-    <div class="card"><h3><span class="badge">A</span>Source org</h3><p>SourceMember table. Written by the org itself.</p></div>
-    <div class="card"><h3><span class="badge">B</span>CLI pointer</h3><p><code>.sf/orgs/&lt;id&gt;/maxRevision.json</code>. Written by the CLI.</p></div>
-    <div class="card"><h3><span class="badge">C</span>Local project</h3><p>Files and git history. Written by retrieve and by you.</p></div>
-    <div class="card"><h3><span class="badge">D</span>Target org</h3><p>The CI list and its SourceMember rows. Written by deploy.</p></div>
-  </div>
-</section>
+  <section class="slide">
+    <div class="eyebrow">The flow</div>
+    <h2>Nine steps. <span class="grad">Three</span> write something.</h2>
+    <div class="timeline">
+      <div class="t"><b>1 Look</b><span>in source? in target?</span></div>
+      <div class="t"><b>2 Preview</b><span>what would come</span></div>
+      <div class="t w"><b>3 Retrieve</b><span>2 files appear</span></div>
+      <div class="t w"><b>4 Commit</b><span>the record</span></div>
+      <div class="t"><b>5 Diff</b><span>review</span></div>
+      <div class="t"><b>6 Delta</b><span>pick what goes</span></div>
+      <div class="t"><b>7 Preview</b><span>conflict check</span></div>
+      <div class="t w"><b>8 Deploy</b><span>target changes</span></div>
+      <div class="t"><b>9 Verify</b><span>target has it</span></div>
+    </div>
+    <p class="note">Green = writes. The diff is between two <b>local</b> commits, not against the target.</p>
+  </section>
 
-<section class="slide">
-  <h2>The flow</h2>
-  <div class="flow">
-    <div class="step"><b>1 Look</b><span>Is it in source? In target?</span></div>
-    <div class="step"><b>2 Preview</b><span>What would come over?</span></div>
-    <div class="step write"><b>3 Retrieve</b><span>Org &rarr; files</span></div>
-    <div class="step write"><b>4 Commit</b><span>Files &rarr; git</span></div>
-    <div class="step"><b>5 Diff</b><span>Review what ships</span></div>
-    <div class="step"><b>6 Delta</b><span>Pick what goes</span></div>
-    <div class="step"><b>7 Deploy preview</b><span>Conflict check</span></div>
-    <div class="step write"><b>8 Deploy</b><span>Files &rarr; target</span></div>
-    <div class="step"><b>9 Verify</b><span>Target has it, source untouched</span></div>
-  </div>
-  <p class="sub">Green = the steps that write something.</p>
-</section>
+  <section class="slide">
+    <div class="eyebrow">The whole demo in one table</div>
+    <h2>What each command <span class="grad">writes</span></h2>
+    <table>
+      <tr><th>Command</th><th>Source org</th><th>CLI pointer</th><th>Files / git</th><th>Target org</th></tr>
+      <tr><td><code>retrieve preview</code></td><td class="n">&ndash;</td><td class="w">written</td><td class="n">&ndash;</td><td class="n">&ndash;</td></tr>
+      <tr><td><code>retrieve start</code></td><td class="n">&ndash;</td><td class="w">pulled set</td><td class="w">2 files</td><td class="n">&ndash;</td></tr>
+      <tr><td><code>git commit</code></td><td class="n">&ndash;</td><td class="n">&ndash;</td><td class="w">1 commit</td><td class="n">&ndash;</td></tr>
+      <tr><td><code>deploy preview</code></td><td class="n">&ndash;</td><td class="n">&ndash;</td><td class="n">&ndash;</td><td class="n">&ndash;</td></tr>
+      <tr><td><code>deploy start</code></td><td class="n">&ndash;</td><td class="n">&ndash;</td><td class="n">&ndash;</td><td class="w">insight + new rows</td></tr>
+    </table>
+    <p class="note">The source org column never changes.</p>
+  </section>
 
-<section class="slide">
-  <h2>What each command writes</h2>
-  <table>
-    <tr><th>Command</th><th>Source org</th><th>CLI pointer</th><th>Files / git</th><th>Target org</th></tr>
-    <tr><td>queries, <code>git diff</code></td><td class="n">none</td><td class="n">none</td><td class="n">none</td><td class="n">none</td></tr>
-    <tr><td><code>retrieve preview</code></td><td class="n">none</td><td class="w">written</td><td class="n">none</td><td class="n">none</td></tr>
-    <tr><td><code>retrieve start</code></td><td class="n">none</td><td class="w">pulled = org's number</td><td class="w">2 files</td><td class="n">none</td></tr>
-    <tr><td><code>git commit</code></td><td class="n">none</td><td class="n">none</td><td class="w">1 commit</td><td class="n">none</td></tr>
-    <tr><td><code>deploy preview</code></td><td class="n">none</td><td class="n">target file created</td><td class="n">none</td><td class="n">none</td></tr>
-    <tr><td><code>deploy start</code></td><td class="n">none</td><td class="n">none</td><td class="n">none</td><td class="w">CI + new rows</td></tr>
-  </table>
-</section>
+  <section class="slide">
+    <div class="eyebrow">Now the demo</div>
+    <h2>Switch to the <span class="grad">terminal</span></h2>
+    <ul>
+      <li>It is in the source, <b>not</b> in the target</li>
+      <li>SourceMember and the counters</li>
+      <li>Preview &rarr; retrieve &rarr; the <b>two files</b> appear</li>
+      <li>Commit &rarr; diff &rarr; the <b>delta file</b></li>
+      <li>Deploy preview &rarr; deploy &rarr; verify</li>
+    </ul>
+    <div class="cue">Open the terminal and the project folder tree now</div>
+  </section>
 
-<section class="slide">
-  <h2>Three rules to remember</h2>
-  <div class="grid g2">
-    <div class="card"><h3>Only retrieve writes the files</h3><p>and sets the "pulled" number.</p></div>
-    <div class="card"><h3>Only commit writes git history</h3><p>git is local; no org knows about it.</p></div>
-    <div class="card"><h3>Only deploy writes an org</h3><p>and in this flow it is never the source.</p></div>
-    <div class="card"><h3>Diff is local</h3><p>It compares two commits. It is not a comparison with the target.</p></div>
-  </div>
-</section>
+  <section class="slide">
+    <div class="eyebrow">Recap</div>
+    <h2>Retrieve, commit, deploy. <span class="grad">Source untouched.</span></h2>
+    <ul>
+      <li>Each org keeps a change log; the CLI remembers what it pulled</li>
+      <li>The commit is the record; the delta file chooses what goes</li>
+      <li>Proof: the source rows are the same before and after</li>
+    </ul>
+    <p class="note">Not shown today (expected behaviour only): the insight already existing in the target, and changing again in the source.</p>
+  </section>
 
-<section class="slide">
-  <h2>Now the demo</h2>
-  <ul>
-    <li>Show that <code>CI_On_GDPRDMO</code> is in the source and not in the target</li>
-    <li>Look at SourceMember and the counters</li>
-    <li>Preview, retrieve &mdash; watch the two files appear</li>
-    <li>Commit, diff</li>
-    <li>Write the delta file, preview, deploy</li>
-    <li>Verify in the target</li>
-  </ul>
-  <div class="cue"><b>Switch to the terminal and the project folder tree now.</b></div>
-</section>
-
-<section class="slide">
-  <h2>Things that bite</h2>
-  <ul>
-    <li>Turn tracking on for the org <b>before the first retrieve</b>. It is stored in your local login, not in the org, and a new login loses it. Without it, "pulled" stays empty.</li>
-    <li>The Metadata API needs the org's <code>my.salesforce-com</code> host. The Lightning host returns 405.</li>
-    <li>Deploy returns before Data 360 finishes. Wait for the post-deploy flow to <b>Succeed</b>, and check with the job id.</li>
-    <li>The CI's input data model objects must already exist in the target. Preview does not check that; deploy would fail.</li>
-  </ul>
-</section>
-
-<section class="slide">
-  <h2>What this demo does not cover</h2>
-  <p class="tag">Expected behaviour only, not demonstrated here:</p>
-  <ul>
-    <li>The CI already exists in the target: deploy makes it match; a conflict is raised only if the target changed since the CLI last recorded it.</li>
-    <li>The CI changed again in the source: its counter goes up, preview shows a remote change, retrieve overwrites the local files.</li>
-    <li>Deploying with <code>-m</code> or <code>-d</code> instead of a delta file, and <code>--dry-run</code>.</li>
-  </ul>
-</section>
-
-<section class="slide">
-  <h2>Recap</h2>
-  <ul>
-    <li>Each org keeps a change log; the CLI keeps a pointer of what it pulled.</li>
-    <li>Retrieve &rarr; files. Commit &rarr; record. Deploy &rarr; target.</li>
-    <li>The delta file chooses exactly what goes.</li>
-    <li>The source is never written. Proof: the source rows are the same before and after.</li>
-  </ul>
-  <p class="sub">Questions?</p>
-</section>
-
-<div id="hint">&larr; &rarr; or click to move</div>
+</main>
+<div id="hint">&larr; &rarr; or click</div>
 <div id="hud"></div>
 <script>
   const slides = Array.from(document.querySelectorAll('.slide'));
+  const hud = document.getElementById('hud'), bar = document.getElementById('bar');
   let i = 0;
-  const hud = document.getElementById('hud');
   function show(n) {
     i = Math.max(0, Math.min(slides.length - 1, n));
     slides.forEach((s, k) => s.classList.toggle('active', k === i));
     hud.textContent = (i + 1) + ' / ' + slides.length;
+    bar.style.width = ((i + 1) / slides.length * 100) + '%';
     history.replaceState(null, '', '#' + (i + 1));
   }
   document.addEventListener('keydown', e => {
-    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); show(i + 1); }
-    if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); show(i - 1); }
+    if (['ArrowRight','PageDown',' ','Enter'].includes(e.key)) { e.preventDefault(); show(i + 1); }
+    if (['ArrowLeft','PageUp','Backspace'].includes(e.key)) { e.preventDefault(); show(i - 1); }
     if (e.key === 'Home') show(0);
     if (e.key === 'End') show(slides.length - 1);
   });
-  document.addEventListener('click', e => { show(e.clientX < window.innerWidth / 3 ? i - 1 : i + 1); });
+  document.addEventListener('click', e => show(e.clientX < innerWidth / 3 ? i - 1 : i + 1));
   show((parseInt(location.hash.slice(1), 10) || 1) - 1);
 </script>
 </body>
