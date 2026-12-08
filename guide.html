@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Moving a Calculated Insight between Data 360 orgs with Source Tracking</title>
+<style>
+:root{
+  --bg:#f5f6f8; --surface:#ffffff; --surface-2:#eef0f4; --ink:#151a22; --ink-2:#4a5463; --line:#d5dae2; --line-strong:#8892a2;
+  --a:#1f5fbf; --a-bg:#e6effc; --b:#7a3fb8; --b-bg:#f0e8fa; --c:#17703f; --c-bg:#e2f4ea; --d:#b23a27; --d-bg:#fbe8e3;
+  --amber:#f2b01e; --amber-ink:#4d3200; --amber-bg:#fff4d1; --amber-line:#d9a21b;
+  --code-bg:#10151c; --code-ink:#e6edf3; --code-dim:#93a1b3; --code-line:#232c38;
+  --focus:#0b57d0;
+  --serif:Charter,"Bitstream Charter","Sitka Text",Cambria,Georgia,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0e1117; --surface:#161b24; --surface-2:#1d2430; --ink:#e7eaf0; --ink-2:#a9b3c2; --line:#2c3543; --line-strong:#6f7b8e;
+    --a:#8db6f7; --a-bg:#15233b; --b:#c9a6f2; --b-bg:#271b3a; --c:#74d6a2; --c-bg:#10301f; --d:#f59a89; --d-bg:#3a1a14;
+    --amber:#f2b01e; --amber-ink:#f7d98a; --amber-bg:#33270a; --amber-line:#8a6a14;
+    --code-bg:#0a0d12; --code-ink:#e6edf3; --code-dim:#8896a8; --code-line:#2a3340;
+    --focus:#8db6f7;
+  }
+}
+@media print{
+  :root{
+    --bg:#fff; --surface:#fff; --surface-2:#f1f2f5; --ink:#000; --ink-2:#333; --line:#bbb; --line-strong:#555;
+    --a:#1f5fbf; --a-bg:#e6effc; --b:#7a3fb8; --b-bg:#f0e8fa; --c:#17703f; --c-bg:#e2f4ea; --d:#b23a27; --d-bg:#fbe8e3;
+    --amber-ink:#4d3200; --amber-bg:#fff4d1; --amber-line:#d9a21b;
+    --code-bg:#f4f5f7; --code-ink:#111; --code-dim:#555; --code-line:#bbb;
+  }
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:1.25rem;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.65 var(--sans)}
+a{color:var(--a);text-underline-offset:.18em}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:3px}
+.skip{position:absolute;left:-999px;top:0;background:var(--ink);color:var(--bg);padding:.5rem 1rem;z-index:50}
+.skip:focus{left:0}
+
+.shell{display:grid;grid-template-columns:19rem minmax(0,1fr);max-width:92rem;margin:0 auto}
+.toc{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:1.5rem 1rem 2rem 1.25rem;border-right:1px solid var(--line);font-size:.875rem;line-height:1.4}
+.toc .brand{font:700 .95rem/1.3 var(--serif);margin:0 0 1rem;color:var(--ink)}
+.toc h2{font:600 .8rem/1.2 var(--sans);color:var(--ink-2);margin:1.25rem 0 .4rem;letter-spacing:.01em}
+.toc ol,.toc ul{list-style:none;margin:0;padding:0}
+.toc a{display:block;padding:.28rem .5rem;border-left:3px solid transparent;color:var(--ink-2);text-decoration:none;border-radius:0 4px 4px 0}
+.toc a:hover{background:var(--surface-2);color:var(--ink)}
+.toc a[aria-current="true"]{border-left-color:var(--ink);color:var(--ink);background:var(--surface-2);font-weight:600}
+.toc .sub a{padding-left:1.4rem;font-size:.82rem}
+.toc .qi a{display:grid;grid-template-columns:2.1rem 1fr;gap:.2rem}
+.toc .qi b{font:600 .75rem/1.6 var(--mono);color:var(--ink)}
+.toc-toggle{display:none}
+.legend-mini{display:flex;gap:.35rem;flex-wrap:wrap;margin:.2rem 0 0;padding:0 .5rem}
+
+main{padding:2.5rem clamp(1rem,4vw,3.5rem) 5rem;min-width:0;max-width:62rem}
+h1,h2,h3{font-family:var(--serif);line-height:1.2;color:var(--ink)}
+h1{font-size:clamp(1.9rem,4.2vw,2.9rem);margin:0 0 .75rem;letter-spacing:-.015em;max-width:24ch}
+h2{font-size:1.65rem;margin:3.5rem 0 1rem;padding-top:1.5rem;border-top:2px solid var(--ink)}
+h3{font-size:1.2rem;margin:2.4rem 0 .6rem}
+h4{font:600 1rem var(--sans);margin:1.5rem 0 .4rem}
+p{margin:.7rem 0;max-width:72ch}
+ul,ol{max-width:72ch;padding-left:1.4rem}
+li{margin:.3rem 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+code{font:.88em var(--mono);background:var(--surface-2);padding:.08em .35em;border-radius:4px;overflow-wrap:anywhere}
+.lede{font-size:1.1rem;color:var(--ink-2);max-width:62ch}
+.runmeta{display:inline-block;margin:.5rem 0 1.5rem;padding:.45rem .8rem;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:.9rem;color:var(--ink-2)}
+
+/* places */
+.pl{display:inline-grid;place-items:center;width:1.45em;height:1.45em;border-radius:50%;font:700 .78em/1 var(--mono);vertical-align:.08em;margin-right:.35em;flex:none;border:1.5px solid currentColor}
+.pl.a{color:var(--a);background:var(--a-bg)} .pl.b{color:var(--b);background:var(--b-bg)}
+.pl.c{color:var(--c);background:var(--c-bg)} .pl.d{color:var(--d);background:var(--d-bg)}
+.places{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.75rem;margin:1.2rem 0}
+.place{border:1px solid var(--line);border-top-width:5px;border-radius:6px;padding:.8rem 1rem;background:var(--surface)}
+.place.a{border-top-color:var(--a)} .place.b{border-top-color:var(--b)} .place.c{border-top-color:var(--c)} .place.d{border-top-color:var(--d)}
+.place h3{font:700 1rem var(--sans);margin:0 0 .3rem}
+.place p{margin:.2rem 0;font-size:.9rem}
+
+/* tables */
+.tw{overflow-x:auto;margin:1rem 0;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{padding:.55rem .75rem;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+thead th{background:var(--surface-2);font-weight:650;white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+td:first-child{font-weight:600}
+td code{white-space:normal}
+.tw.wide table{min-width:46rem}
+
+/* matrix */
+.matrix td,.matrix th{min-width:9.5rem}
+.matrix td:first-child{min-width:8rem;white-space:nowrap;background:var(--surface-2)}
+.matrix td[data-s="same"]{color:var(--ink-2);opacity:.78;font-weight:400}
+.matrix td[data-s="info"]{color:var(--ink)}
+.matrix td[data-s="chg"]{font-weight:600;box-shadow:inset 4px 0 0 currentColor}
+.matrix td[data-s="chg"].a{background:var(--a-bg);color:var(--a)}
+.matrix td[data-s="chg"].b{background:var(--b-bg);color:var(--b)}
+.matrix td[data-s="chg"].c{background:var(--c-bg);color:var(--c)}
+.matrix td[data-s="chg"].d{background:var(--d-bg);color:var(--d)}
+.matrix th .pl{margin-right:.4em}
+.mlegend{display:flex;gap:1.2rem;flex-wrap:wrap;font-size:.85rem;color:var(--ink-2);margin:.4rem 0}
+.sw{display:inline-block;width:1.6rem;height:.9rem;border-radius:3px;vertical-align:-.1rem;margin-right:.4rem;border:1px solid var(--line-strong)}
+.sw.chg{background:var(--c-bg);box-shadow:inset 4px 0 0 var(--c);border-color:var(--c)}
+.sw.mute{background:var(--surface);opacity:.6}
+
+/* code */
+.code{position:relative;margin:1rem 0;border-radius:6px;background:var(--code-bg);border:1px solid var(--code-line);max-width:100%}
+.code pre{margin:0;padding:1rem 1rem 1rem 1.1rem;overflow-x:auto;color:var(--code-ink);font:.84rem/1.6 var(--mono);tab-size:2}
+.code code{background:none;padding:0;font:inherit;overflow-wrap:normal}
+.code .cm{color:var(--code-dim);font-style:italic}
+.code .lang{position:absolute;left:.75rem;top:-.7rem;background:var(--code-bg);color:var(--code-dim);border:1px solid var(--code-line);font:600 .7rem/1 var(--mono);padding:.25rem .45rem;border-radius:4px}
+.copy{position:absolute;right:.5rem;top:.5rem;font:600 .75rem/1 var(--sans);padding:.4rem .65rem;border-radius:5px;border:1px solid var(--code-line);background:#1d2631;color:#e6edf3;cursor:pointer}
+.copy:hover{background:#2a3645}
+.copy.done{background:#17703f;border-color:#17703f;color:#fff}
+.code pre{padding-right:5.5rem}
+
+/* callouts */
+.callout{margin:1.1rem 0;padding:.75rem 1rem .75rem 1rem;border:1px solid var(--line);border-left-width:6px;border-radius:6px;background:var(--surface);max-width:76ch}
+.callout>:first-child{margin-top:0}.callout>:last-child{margin-bottom:0}
+.callout .ct{display:inline-block;font:700 .82rem/1 var(--sans);padding:.25rem .55rem;border-radius:4px;margin-right:.5rem;background:var(--surface-2);color:var(--ink)}
+.callout.why{border-left-color:var(--a)} .callout.why .ct{background:var(--a-bg);color:var(--a)}
+.callout.rule{border-left-color:var(--ink)}
+.callout.note{border-left-color:var(--b)} .callout.note .ct{background:var(--b-bg);color:var(--b)}
+.callout.nr{border-color:var(--amber-line);border-left-color:var(--amber);background:var(--amber-bg);color:var(--amber-ink)}
+.callout.nr .ct{background:var(--amber);color:#2b1c00}
+.changes{margin:1rem 0}
+.changes>.ct{display:inline-block;font:700 .82rem/1 var(--sans);padding:.3rem .6rem;border-radius:4px 4px 0 0;background:var(--ink);color:var(--bg)}
+.changes .tw{margin-top:0;border-radius:0 6px 6px 6px;border-color:var(--ink)}
+.changes tr.none td{color:var(--ink-2)}
+.changes td:first-child{white-space:nowrap}
+.nrb{display:inline-block;background:var(--amber);color:#2b1c00;font:700 .72rem/1 var(--sans);padding:.28rem .5rem;border-radius:999px;border:1px solid var(--amber-line);vertical-align:.1em;white-space:nowrap;margin:0 .3rem}
+.nrb::before{content:"\26A0\FE0E\00a0"}
+tr.nrrow td{background:var(--amber-bg);color:var(--amber-ink)}
+tr.nrrow td:first-child{box-shadow:inset 5px 0 0 var(--amber)}
+.nrblock{border:2px dashed var(--amber-line);border-radius:8px;padding:.25rem 1.25rem 1rem;background:color-mix(in srgb,var(--amber-bg) 45%,transparent);margin:1rem 0}
+
+/* figures */
+figure{margin:1.5rem 0}
+figcaption{font-size:.85rem;color:var(--ink-2);margin-top:.4rem}
+.fig{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:.75rem;overflow-x:auto}
+.fig svg{display:block;width:100%;height:auto}
+.fig .min{min-width:44rem}
+.fig .min.sq{min-width:36rem}
+svg text{font-family:var(--sans);fill:var(--ink)}
+svg .mono{font-family:var(--mono)}
+svg .dim{fill:var(--ink-2)}
+svg .halo{paint-order:stroke;stroke:var(--surface);stroke-width:5px;stroke-linejoin:round}
+svg .life{stroke:var(--line-strong);stroke-width:1.2;stroke-dasharray:3 5;opacity:.7}
+svg .ar{stroke:var(--ink-2);stroke-width:2;fill:none}
+svg .ar.dash{stroke-dasharray:7 5}
+svg .arh{fill:var(--ink-2)}
+svg .nd{stroke-width:2.5}
+svg .nd.a,svg .hd.a{fill:var(--a-bg);stroke:var(--a)} svg .nd.b,svg .hd.b{fill:var(--b-bg);stroke:var(--b)}
+svg .nd.c,svg .hd.c{fill:var(--c-bg);stroke:var(--c)} svg .nd.d,svg .hd.d{fill:var(--d-bg);stroke:var(--d)}
+svg .nd.n,svg .hd.n{fill:var(--surface-2);stroke:var(--line-strong)}
+svg .bd{stroke-width:2}
+svg .bd.a{fill:var(--surface);stroke:var(--a)} svg .bd.b{fill:var(--surface);stroke:var(--b)} svg .bd.c{fill:var(--surface);stroke:var(--c)} svg .bd.d{fill:var(--surface);stroke:var(--d)}
+svg .bt{font-weight:700;font-family:var(--mono)}
+svg .bt.a{fill:var(--a)} svg .bt.b{fill:var(--b)} svg .bt.c{fill:var(--c)} svg .bt.d{fill:var(--d)}
+svg .note{fill:var(--amber-bg);stroke:var(--amber-line);stroke-width:1.5}
+svg .note-t{fill:var(--amber-ink)}
+svg .num{font-weight:700;fill:var(--ink)}
+svg .t{font-size:15px} svg .t.b{font-weight:700;font-size:16px} svg .t.s{font-size:13px}
+svg .self{fill:none}
+
+.rules{counter-reset:r;list-style:none;padding:0;margin:1rem 0;display:grid;gap:.7rem;max-width:none}
+.rules li{counter-increment:r;position:relative;padding:.7rem 1rem .7rem 3.4rem;border:1px solid var(--line);border-radius:6px;background:var(--surface);margin:0}
+.rules li::before{content:counter(r);position:absolute;left:1rem;top:.6rem;width:1.7rem;height:1.7rem;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:700 .85rem var(--mono)}
+.qhead{display:flex;gap:.75rem;align-items:baseline;flex-wrap:wrap}
+.step-tag{font:600 .8rem var(--mono);color:var(--ink-2)}
+
+@media (max-width:62rem){
+  .shell{display:block}
+  .toc{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:.75rem 1rem}
+  .toc-toggle{display:block}
+  .toc-body{display:none;margin-top:.75rem}
+  .toc.open .toc-body{display:block}
+  .toc-toggle{font:600 .9rem var(--sans);padding:.5rem .8rem;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);color:var(--ink);cursor:pointer}
+  main{padding-top:1.5rem}
+}
+@media print{
+  html{font-size:10.5pt}
+  body{background:#fff}
+  .toc,.copy,.skip,.toc-toggle{display:none!important}
+  .shell{display:block}
+  main{padding:0;max-width:none}
+  .code pre{white-space:pre-wrap;overflow:visible;padding-right:1rem}
+  .tw,.fig{overflow:visible}
+  .fig .min,.fig .min.sq{min-width:0}
+  table{font-size:9pt}
+  h2{break-after:avoid;page-break-after:avoid;margin-top:1.8rem}
+  h3,h4{break-after:avoid;page-break-after:avoid}
+  figure,.tw,.code,.callout,.changes,.place{break-inside:avoid;page-break-inside:avoid}
+  a{color:inherit;text-decoration:none}
+  .matrix td[data-s="chg"]{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="shell">
+
+<nav class="toc" id="toc" aria-label="Table of contents">
+  <p class="brand">Ci_Neww with Source Tracking</p>
+  <button class="toc-toggle" type="button" aria-expanded="false" aria-controls="toc-body">Contents</button>
+  <div class="toc-body" id="toc-body">
+    <h2>The four places</h2>
+    <div class="legend-mini" aria-label="Place legend">
+      <span><span class="pl a">A</span>Source org</span>
+      <span><span class="pl b">B</span>Pointer file</span>
+      <span><span class="pl c">C</span>Local project</span>
+      <span><span class="pl d">D</span>Target org</span>
+    </div>
+    <h2>Sections</h2>
+    <ol>
+      <li><a href="#s1">1. The idea in one picture</a></li>
+      <li><a href="#s2">2. What we are moving</a></li>
+      <li><a href="#s3">3. The four places we watch</a></li>
+      <li><a href="#s4">4. The run, step by step</a>
+        <ol class="sub">
+          <li><a href="#step-setup">Setup</a></li>
+          <li><a href="#step1">Step 1. SourceMember table</a></li>
+          <li><a href="#step2">Step 2. Preview the retrieve</a></li>
+          <li><a href="#step3">Step 3. Retrieve</a></li>
+          <li><a href="#step4">Step 4. Commit</a></li>
+          <li><a href="#step5">Step 5. Diff</a></li>
+          <li><a href="#step6">Step 6. delta.xml</a></li>
+          <li><a href="#step7">Step 7. Deploy preview</a></li>
+          <li><a href="#step8">Step 8. Deploy</a></li>
+          <li><a href="#step9">Step 9. Check the status</a></li>
+          <li><a href="#step10">Step 10. Verify in both orgs</a></li>
+        </ol>
+      </li>
+      <li><a href="#s5">5. What changed where</a></li>
+      <li><a href="#s6">6. The questions, answered</a></li>
+      <li><a href="#s7">7. Not run in this demo</a></li>
+      <li><a href="#s8">8. Things that went wrong</a></li>
+      <li><a href="#s9">9. Appendix</a></li>
+    </ol>
+    <h2>Find your question</h2>
+    <ol class="qi">
+      <li><a href="#q1"><b>1</b><span>What is not local vs in the source org</span></a></li>
+      <li><a href="#q2"><b>2</b><span>How to get specific things locally</span></a></li>
+      <li><a href="#q3"><b>3</b><span>Why commit</span></a></li>
+      <li><a href="#q4"><b>4</b><span>How git was set up</span></a></li>
+      <li><a href="#q5"><b>5</b><span>Where files are saved</span></a></li>
+      <li><a href="#q6"><b>6</b><span>Where they are committed</span></a></li>
+      <li><a href="#q7"><b>7</b><span>What the diff compares</span></a></li>
+      <li><a href="#q8"><b>8</b><span>What is in the target</span></a></li>
+      <li><a href="#q9"><b>9</b><span>Is there no diff with it</span></a></li>
+      <li><a href="#q10"><b>10</b><span>Deploy preview</span></a></li>
+      <li><a href="#q11"><b>11</b><span>Choosing what to deploy</span></a></li>
+      <li><a href="#s7"><b>12</b><span>Already in the target (section 7, not run)</span></a></li>
+      <li><a href="#s7"><b>13</b><span>Changed in the source (section 7, not run)</span></a></li>
+      <li><a href="#q14"><b>14</b><span>Status check</span></a></li>
+    </ol>
+  </div>
+</nav>
+
+<main id="content">
+<header>
+  <h1>Moving a Calculated Insight between Data 360 orgs with Source Tracking</h1>
+  <p class="lede">A worked, end-to-end example: one Calculated Insight (<code>Ci_Neww</code>) moved from a <strong>source</strong> org to a <strong>target</strong> org with the <code>sf</code> CLI, with the same <code>sf</code> commands customers use for Apex or Flows. Every command is listed, with the reason for it and what it changed.</p>
+  <p class="runmeta">Run date: 2026-12-08. API 68.0. Org ids, hostnames and users are left out on purpose; <code>&lt;sourceOrgId&gt;</code> and <code>&lt;targetOrgId&gt;</code> stand in for them.</p>
+
+  <h2 class="plain" style="border:0;margin:1.5rem 0 .5rem;padding:0;font-size:1.2rem">Where to find your question</h2>
+  <div class="tw"><table>
+    <thead><tr><th>Question</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td>1 What is not local vs in the source org</td><td><a href="#q1">Q1</a></td></tr>
+      <tr><td>2 How to get specific things locally</td><td><a href="#q2">Q2</a></td></tr>
+      <tr><td>3 Why commit</td><td><a href="#q3">Q3</a></td></tr>
+      <tr><td>4 How git was set up</td><td><a href="#q4">Q4</a></td></tr>
+      <tr><td>5, 6 Where files are saved, where they are committed</td><td><a href="#q5">Q5</a>, <a href="#q6">Q6</a></td></tr>
+      <tr><td>7 What the diff compares</td><td><a href="#q7">Q7</a></td></tr>
+      <tr><td>8, 9 What is in the target; is there no diff with it</td><td><a href="#q8">Q8</a>, <a href="#q9">Q9</a></td></tr>
+      <tr><td>10, 11 Deploy preview; choosing what to deploy</td><td><a href="#q10">Q10</a>, <a href="#q11">Q11</a></td></tr>
+      <tr class="nrrow"><td>12, 13 Already in the target / changed in the source</td><td><a href="#s7">Section 7</a> (not run, what to expect) <span class="nrb">Not run in this demo</span></td></tr>
+      <tr><td>14 Status check</td><td><a href="#q14">Q14</a></td></tr>
+    </tbody>
+  </table></div>
+</header>
+
+<section aria-labelledby="s1">
+<h2 id="s1">1. The idea in one picture</h2>
+
+<figure>
+<div class="fig"><div class="min">
+<svg viewBox="0 0 1180 330" role="img" aria-labelledby="f1t f1d">
+  <title id="f1t">Overview flow: source org, local project, target org</title>
+  <desc id="f1d">Six numbered stages. 1 preview (look) and 2 retrieve (copy down) go from the SOURCE org to the LOCAL project. 3 commit (record) and 4 diff (review) happen inside the LOCAL project. 5 deploy preview (check) and 6 deploy (create) go from the LOCAL project to the TARGET org.</desc>
+  <defs><marker id="f1h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="arh" d="M0 0L10 5L0 10z"/></marker></defs>
+
+  <!-- SOURCE -->
+  <rect class="nd a" x="20" y="95" width="240" height="140" rx="16"/>
+  <path class="nd a" d="M20 121 Q140 148 260 121" style="fill:none"/>
+  <text class="t b" x="140" y="158" text-anchor="middle">SOURCE org</text>
+  <text class="t" x="140" y="182" text-anchor="middle">Ci_Neww exists</text>
+  <text class="t s dim" x="140" y="204" text-anchor="middle">SourceMember = the org's change log</text>
+  <text class="t s dim" x="140" y="221" text-anchor="middle">(see section 3)</text>
+  <circle class="bd a" cx="240" cy="95" r="15"/><text class="bt a" x="240" y="100" text-anchor="middle" font-size="14">A</text>
+
+  <!-- LOCAL -->
+  <rect class="nd c" x="470" y="95" width="240" height="140" rx="10"/>
+  <text class="t b" x="590" y="145" text-anchor="middle">LOCAL project</text>
+  <text class="t" x="590" y="170" text-anchor="middle">files + git</text>
+  <text class="t s dim" x="590" y="192" text-anchor="middle">(the working copy)</text>
+  <circle class="bd c" cx="690" cy="95" r="15"/><text class="bt c" x="690" y="100" text-anchor="middle" font-size="14">C</text>
+
+  <!-- TARGET -->
+  <rect class="nd d" x="920" y="95" width="240" height="140" rx="16"/>
+  <path class="nd d" d="M920 121 Q1040 148 1160 121" style="fill:none"/>
+  <text class="t b" x="1040" y="168" text-anchor="middle">TARGET org</text>
+  <text class="t" x="1040" y="192" text-anchor="middle">no Ci_Neww yet</text>
+  <circle class="bd d" cx="1140" cy="95" r="15"/><text class="bt d" x="1140" y="100" text-anchor="middle" font-size="14">D</text>
+
+  <!-- arrows -->
+  <line class="ar" x1="264" y1="140" x2="466" y2="140" marker-end="url(#f1h)"/>
+  <text class="t halo" x="365" y="130" text-anchor="middle"><tspan class="num">1.</tspan> preview&#160;&#160;(look)</text>
+  <line class="ar" x1="264" y1="200" x2="466" y2="200" marker-end="url(#f1h)"/>
+  <text class="t halo" x="365" y="190" text-anchor="middle"><tspan class="num">2.</tspan> retrieve&#160;&#160;(copy down)</text>
+  <line class="ar" x1="714" y1="140" x2="916" y2="140" marker-end="url(#f1h)"/>
+  <text class="t halo" x="815" y="130" text-anchor="middle"><tspan class="num">5.</tspan> deploy preview&#160;&#160;(check)</text>
+  <line class="ar" x1="714" y1="200" x2="916" y2="200" marker-end="url(#f1h)"/>
+  <text class="t halo" x="815" y="190" text-anchor="middle"><tspan class="num">6.</tspan> deploy&#160;&#160;(create)</text>
+  <path class="ar" d="M545 93 C545 30 635 30 635 91" marker-end="url(#f1h)"/>
+  <text class="t halo" x="590" y="30" text-anchor="middle"><tspan class="num">3.</tspan> commit&#160;&#160;(record)</text>
+  <path class="ar" d="M635 237 C635 300 545 300 545 241" marker-end="url(#f1h)"/>
+  <text class="t halo" x="590" y="322" text-anchor="middle"><tspan class="num">4.</tspan> diff&#160;&#160;(review)</text>
+</svg>
+</div></div>
+<figcaption>The six stages. Section 3 defines SourceMember.</figcaption>
+</figure>
+
+<h3 style="margin-top:1.5rem">Three rules to remember</h3>
+<ol class="rules">
+  <li>In this flow, <strong>retrieve</strong> writes the component files, <strong>commit</strong> writes git history, and <strong>deploy</strong> writes the target org.</li>
+  <li>This flow never writes the source org. Moving a component leaves the source unchanged.</li>
+  <li>Each org counts its own changes (its SourceMember counter, defined in section 3). A number from one org means nothing in the other.</li>
+</ol>
+</section>
+
+<section aria-labelledby="s2">
+<h2 id="s2">2. What we are moving, and from where to where</h2>
+<div class="tw"><table>
+  <tbody>
+    <tr><td>Component</td><td>Calculated Insight <code>Ci_Neww</code> (dataspace <code>default</code>)</td></tr>
+    <tr><td><span class="pl a">A</span>Source org</td><td>alias <code>st-dec2</code></td></tr>
+    <tr><td><span class="pl d">D</span>Target org</td><td>alias <code>st-tgt</code></td></tr>
+    <tr><td><span class="pl c">C</span>Local project</td><td><code>proj/</code> (a normal Salesforce DX project with git)</td></tr>
+    <tr><td>Deploy list</td><td><code>delta.xml</code>: names the one component to send</td></tr>
+  </tbody>
+</table></div>
+<p>What the CI does (from <code>Ci_Neww.json</code>): counts records per data source from the <code>IndividualGDPRState</code> data model object.</p>
+<div class="code" data-lang="sql"><pre><code>SELECT IndividualGDPRState__dlm.DataSource__c  AS DataSourceGroup__c,
+       COUNT(IndividualGDPRState__dlm.Id__c)   AS RecordCount__c
+FROM   IndividualGDPRState__dlm
+GROUP  BY IndividualGDPRState__dlm.DataSource__c</code></pre></div>
+</section>
+
+<section aria-labelledby="s3">
+<h2 id="s3">3. The four places we watch</h2>
+<p>Every step is explained by what it changes in these four places.</p>
+
+<div class="places">
+  <div class="place a"><h3><span class="pl a">A</span>Source org</h3><p>SourceMember table</p></div>
+  <div class="place b"><h3><span class="pl b">B</span>Pointer file</h3><p>CLI memory of an org</p></div>
+  <div class="place c"><h3><span class="pl c">C</span>Local project</h3><p>files and git</p></div>
+  <div class="place d"><h3><span class="pl d">D</span>Target org</h3><p>CI list and SourceMember table</p></div>
+</div>
+
+<div class="tw wide"><table>
+  <thead><tr><th></th><th>Place</th><th>How we look at it</th><th>Who writes it</th></tr></thead>
+  <tbody>
+    <tr><td><span class="pl a">A</span></td><td>Source org <strong>SourceMember</strong> table</td><td>Tooling API query</td><td>The org itself, on every create/edit/delete</td></tr>
+    <tr><td><span class="pl b">B</span></td><td>CLI <strong>pointer file</strong> <code>.sf/orgs/&lt;orgId&gt;/maxRevision.json</code></td><td>open the file or <code>jq</code></td><td>The CLI, after preview and retrieve. (After deploy it printed "Updating Source Tracking: Skipped" and the target pointer got no Ci_Neww entry.)</td></tr>
+    <tr><td><span class="pl c">C</span></td><td><strong>Local project</strong>: files and git</td><td><code>find</code>, <code>git</code></td><td>You, and retrieve</td></tr>
+    <tr><td><span class="pl d">D</span></td><td><strong>Target org</strong>: CI list and SourceMember table</td><td><code>sf org list metadata</code>, query</td><td>The target org (deploy)</td></tr>
+  </tbody>
+</table></div>
+
+<h3>What is SourceMember?</h3>
+<p>The org's own change log. One row per component, each with a <code>RevisionCounter</code>. The counter is org-wide and only goes up. Edit a component and its row gets a higher number. Delete one and its row stays, marked <code>IsNameObsolete = true</code>.</p>
+
+<h3>What is a conflict?</h3>
+<p>A component changed <strong>both</strong> locally and in the org since the last sync (for deploy: changed in the target since the CLI last recorded it). The CLI stops and asks you to decide instead of overwriting silently.</p>
+
+<h3>What is the pointer file?</h3>
+<p>The CLI's memory of an org, kept per project and per org, at <code>proj/.sf/orgs/&lt;orgId&gt;/maxRevision.json</code>. For each component it records two numbers (annotated excerpt, state after Step 2, so not valid JSON; the real file also has a top-level <code>serverMaxRevisionCounter</code>):</p>
+<div class="code" data-lang="annotated"><pre><code>"sourceMembers": {
+  "CalculatedInsight__default.Ci_Neww": {
+    "memberType": "CalculatedInsight",
+    "serverRevisionCounter": 178,       // what the ORG says (written by preview)
+    "lastRetrievedFromServer": null,    // what we PULLED (written by retrieve)
+    "isNameObsolete": false
+  }
+}</code></pre></div>
+<aside class="callout rule"><p><strong class="ct">Rule</strong> <code>serverRevisionCounter</code> &ne; <code>lastRetrievedFromServer</code> &rarr; the org has a change you have not pulled. (Later diagrams call these <code>inOrg</code> and <code>pulled</code>.)</p>
+<p>The CLI also keeps a hidden copy of your project's files under <code>.sf/orgs/&lt;orgId&gt;/localSourceTracking</code> to detect local edits; you never touch it.</p></aside>
+</section>
+
+<section aria-labelledby="s4">
+<h2 id="s4">4. The run, step by step</h2>
+
+<h3 id="step-setup">Setup: create the project and turn tracking on</h3>
+<div class="code" data-lang="bash"><pre><code>sf project generate -n proj &amp;&amp; cd proj
+git init -b main
+git add -A &amp;&amp; git commit -m "empty project"      # commit f330d5a (the baseline)
+git checkout -b feature/ci_neww                  # our working branch
+sf org enable tracking -o st-dec2                # source org</code></pre></div>
+<ul>
+  <li>Tracking was enabled on the <strong>source</strong> org only; we did not enable it on the target. That is a likely reason the deploy printed "Updating Source Tracking: Skipped", though we did not test it the other way. The move does not need it: the target's SourceMember rows are the proof.</li>
+  <li><code>sf project generate</code> creates the project folders and a <code>.gitignore</code> that already ignores <code>.sf/</code>.</li>
+  <li>The "empty project" commit is the baseline the diff is later taken against.</li>
+  <li><strong><code>sf org enable tracking</code> must come before the first retrieve.</strong> On our orgs we had to enable it: on an earlier attempt with tracking off, <code>lastRetrievedFromServer</code> stayed <code>null</code> after a retrieve. This run was done with tracking on. The setting is stored locally on the machine, not in the org.</li>
+</ul>
+
+<h3 id="step1">Step 1. Look at the source org's SourceMember table</h3>
+<p>A <strong>Calculated Insight</strong> is a saved SQL query in Data 360 whose result is stored as an object; <code>default.Ci_Neww</code> means "in dataspace <code>default</code>, named <code>Ci_Neww</code>".</p>
+<aside class="callout why"><p><strong class="ct">Why</strong> It is the CLI's source of truth for "what changed in this org". Everything later compares against it. (<code>--use-tooling-api</code> is needed because SourceMember is a Tooling API object, not a normal data object.)</p></aside>
+<div class="code" data-lang="bash"><pre><code>sf data query --use-tooling-api -o st-dec2 -q \
+ "SELECT RevisionCounter, MemberName, IsNewMember, IsNameObsolete FROM SourceMember WHERE MemberName LIKE '%Ci_Neww%'"</code></pre></div>
+<div class="tw"><table>
+  <thead><tr><th>RevisionCounter</th><th>MemberName</th><th>What it is</th></tr></thead>
+  <tbody>
+    <tr><td>171</td><td><code>Ci_Neww</code></td><td>the object the CI writes its results to</td></tr>
+    <tr><td>173</td><td><code>Ci_Neww.DataSourceGroup__c</code></td><td>dimension field</td></tr>
+    <tr><td>175</td><td><code>Ci_Neww.RecordCount__c</code></td><td>measure field</td></tr>
+    <tr><td><strong>178</strong></td><td><code>default.Ci_Neww</code></td><td><strong>the Calculated Insight</strong></td></tr>
+    <tr><td>179</td><td><code>Ci_Neww_DataSourceGroup_map_&hellip;</code></td><td>field mapping</td></tr>
+  </tbody>
+</table></div>
+<p>The org-wide maximum was 181 (read from the pointer file after the preview in Step 2). Counters have gaps because other components also take numbers. <strong>Changes: nothing</strong> (read-only).</p>
+<p>Check the target at the same time, so there is a "before":</p>
+<div class="code" data-lang="bash"><pre><code>sf org list metadata -m CalculatedInsight -o st-tgt           # no default.Ci_Neww
+sf data query --use-tooling-api -o st-tgt -q "SELECT RevisionCounter, MemberName FROM SourceMember WHERE MemberName LIKE '%Ci_Neww%'"   # 0 rows
+sf data query --use-tooling-api -o st-tgt -q "SELECT RevisionCounter, MemberName FROM SourceMember ORDER BY RevisionCounter DESC LIMIT 1"  # max 220</code></pre></div>
+
+<h3 id="step2">Step 2. Preview the retrieve</h3>
+<aside class="callout why"><p><strong class="ct">Why</strong> It shows what the CLI believes is new in the org and whether a local file would conflict (defined in section 3), without writing any project file.</p></aside>
+<div class="code" data-lang="bash"><pre><code>sf project retrieve preview -o st-dec2</code></pre></div>
+<p>Result: <code>No conflicts found. Will Retrieve [61] files.</code> The 61 are everything in the org the project does not have yet. The last five rows are Ci_Neww's (object, two fields, mapping, CI).</p>
+<div class="changes"><span class="ct">Changes</span><div class="tw"><table>
+  <thead><tr><th>Place</th><th>Change</th></tr></thead>
+  <tbody>
+    <tr class="none"><td><span class="pl a">A</span>source org</td><td>none</td></tr>
+    <tr><td><span class="pl b">B</span><strong>pointer</strong></td><td><strong>file created.</strong> Max = 181. Every Ci_Neww key has <code>serverRevisionCounter</code> set and <code>lastRetrievedFromServer = null</code>.</td></tr>
+    <tr class="none"><td><span class="pl c">C</span>project</td><td>none</td></tr>
+    <tr class="none"><td><span class="pl d">D</span>target</td><td>none</td></tr>
+  </tbody>
+</table></div></div>
+<p>So preview reads the org but writes the CLI's own state. It lists only components the org's change log knows about, not every piece of metadata; <code>sf org list metadata -m &lt;Type&gt;</code> lists everything of one type.</p>
+
+<h3 id="step3">Step 3. Retrieve the Calculated Insight</h3>
+<aside class="callout why"><p><strong class="ct">Why</strong> Copy the component from the org into the project as files, so it can be reviewed, versioned and deployed. The CLI also records that we now hold this revision.</p></aside>
+<div class="code" data-lang="bash"><pre><code>sf project retrieve start -o st-dec2 -m "CalculatedInsight:default.Ci_Neww"</code></pre></div>
+<div class="code" data-lang="output"><pre><code>State    Name             Type               Path
+Created  default.Ci_Neww  CalculatedInsight  force-app/main/default/d360/dataspace/default/calculatedInsights/Ci_Neww.json</code></pre></div>
+<div class="changes"><span class="ct">Changes</span><div class="tw"><table>
+  <thead><tr><th>Place</th><th>Change</th></tr></thead>
+  <tbody>
+    <tr class="none"><td><span class="pl a">A</span>source org</td><td>none</td></tr>
+    <tr><td><span class="pl b">B</span><strong>pointer</strong></td><td><code>lastRetrievedFromServer</code>: <strong>null &rarr; 178</strong></td></tr>
+    <tr><td><span class="pl c">C</span><strong>project</strong></td><td><strong>two files created</strong> (below), untracked in git</td></tr>
+    <tr class="none"><td><span class="pl d">D</span>target</td><td>none</td></tr>
+  </tbody>
+</table></div></div>
+<p>The four sibling keys (object, two fields, mapping) stay <code>null</code>, because we did not retrieve them as separate files. They would keep appearing as remote changes in later previews; that is expected.</p>
+
+<h3 id="step4">Step 4. Commit</h3>
+<aside class="callout why"><p><strong class="ct">Why</strong> The commit is a named record of exactly what we are about to ship: reviewable and revertible. It is also what lets <code>git diff</code> see the new files at all: a brand-new file is invisible to <code>git diff</code> until it is staged or committed. (We did not test deploying without a commit.) <span class="nrb">Not run in this demo</span></p></aside>
+<div class="code" data-lang="bash"><pre><code>git add force-app
+git commit -m "Ci_Neww from dec2"        # commit 05bad6a on feature/ci_neww</code></pre></div>
+<div class="code" data-lang="output"><pre><code>2 files changed, 27 insertions(+)
+ create mode 100644 .../calculatedInsights/Ci_Neww.json
+ create mode 100644 .../calculatedInsights/Ci_Neww.meta.json</code></pre></div>
+<div class="changes"><span class="ct">Changes</span><div class="tw"><table>
+  <thead><tr><th>Place</th><th>Change</th></tr></thead>
+  <tbody>
+    <tr class="none"><td><span class="pl a">A</span><span class="pl b">B</span><span class="pl d">D</span>A, B, D</td><td><strong>none</strong>. Git knows nothing about orgs or the pointer.</td></tr>
+    <tr><td><span class="pl c">C</span><strong>git</strong></td><td>one new commit; the two files go from untracked to tracked</td></tr>
+  </tbody>
+</table></div></div>
+
+<h3 id="step5">Step 5. Diff</h3>
+<aside class="callout why"><p><strong class="ct">Why</strong> The review gate: exactly which files and lines go out.</p></aside>
+<div class="code" data-lang="bash"><pre><code>git diff --name-status main..feature/ci_neww
+git diff main..feature/ci_neww</code></pre></div>
+<div class="code" data-lang="output"><pre><code>A   force-app/main/default/d360/dataspace/default/calculatedInsights/Ci_Neww.json
+A   force-app/main/default/d360/dataspace/default/calculatedInsights/Ci_Neww.meta.json</code></pre></div>
+<p><code>A</code> means added. <strong>Nothing changes anywhere</strong>; it only reads git. The diff is a human review gate; it does <strong>not</strong> drive the deploy. The deploy list in the next step is written by hand (it is not generated from the diff). See <a href="#q7">Question 7</a> for what is being compared.</p>
+
+<h3 id="step6">Step 6. Choose what to deploy: <code>delta.xml</code></h3>
+<aside class="callout why"><p><strong class="ct">Why</strong> The deploy needs an explicit list. Only the named component goes.</p></aside>
+<div class="code" data-lang="xml"><pre><code>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;Package xmlns="http://soap.sforce.com/2006/04/metadata"&gt;
+  &lt;types&gt;&lt;members&gt;default.Ci_Neww&lt;/members&gt;&lt;name&gt;CalculatedInsight&lt;/name&gt;&lt;/types&gt;
+  &lt;version&gt;68.0&lt;/version&gt;
+&lt;/Package&gt;</code></pre></div>
+
+<h3 id="step7">Step 7. Deploy preview</h3>
+<aside class="callout why"><p><strong class="ct">Why</strong> Ask the target what the deploy would do, before anything is written.</p></aside>
+<div class="code" data-lang="bash"><pre><code>sf project deploy preview -x delta.xml -o st-tgt</code></pre></div>
+<div class="code" data-lang="output"><pre><code>No conflicts found.
+No files will be deleted.
+Will Deploy [1] files.   CalculatedInsight  default.Ci_Neww</code></pre></div>
+<p>It compares your files with the CLI's tracking data for the target; it does not run a validation inside the org. It writes nothing to the target. Afterwards a local pointer file for the target existed (max 220, no Ci_Neww entry); we did not isolate which command created it. <span class="nrb">Not verified</span></p>
+
+<h3 id="step8">Step 8. Deploy</h3>
+<aside class="callout why"><p><strong class="ct">Why</strong> This is the one step that creates the component in the target.</p></aside>
+<div class="code" data-lang="bash"><pre><code>sf project deploy start -x delta.xml -o st-tgt</code></pre></div>
+<div class="code" data-lang="output"><pre><code>Status: Succeeded     Components: 2/2     Deploy ID: 0Afxx0000004DLECA2
+Deploy Extensions:    DevOpsPostDeployFlow   InProgress
+Updating Source Tracking - Skipped</code></pre></div>
+<p>The deploy is only really <strong>done</strong> when the post-deploy flow shows <code>Succeeded</code> (Step 9).</p>
+<p>Two things to know:</p>
+<ul>
+  <li>The Metadata API part returns first. Data 360 then runs a <strong>post-deploy flow</strong> (<code>DevOpsPostDeployFlow</code>) which goes InProgress &rarr; Succeeded.</li>
+  <li>The preview said 1 file, the deploy said 2/2 components, and the org returned two more items, <code>D360, default</code> and <code>DevOpsD360, default</code>, with a "not found in the local project" warning. We did not verify what these are. They appeared on our earlier Data 360 deploys too. <span class="nrb">Not verified</span></li>
+</ul>
+
+<h3 id="step9">Step 9. Check the status</h3>
+<div class="code" data-lang="bash"><pre><code>sf project deploy report -o st-tgt --job-id 0Afxx0000004DLECA2</code></pre></div>
+<p>Succeeded, 0 component errors, 2 components deployed, <code>DevOpsPostDeployFlow: Succeeded</code>. A failed deploy shows <code>Failed</code> with the error text per component in the same report.</p>
+<aside class="callout note"><p><strong class="ct">Note</strong> Use <code>--job-id</code>. <code>--use-most-recent</code> shows the last deploy the CLI remembers, which may be an old one.</p></aside>
+
+<h3 id="step10">Step 10. Verify in both orgs</h3>
+<div class="code" data-lang="bash"><pre><code>sf org list metadata -m CalculatedInsight -o st-tgt
+sf data query --use-tooling-api -o st-tgt -q "SELECT RevisionCounter, MemberName, IsNewMember, IsNameObsolete FROM SourceMember WHERE MemberName LIKE '%Ci_Neww%'"
+sf data query --use-tooling-api -o st-dec2 -q "SELECT RevisionCounter, MemberName FROM SourceMember WHERE MemberName LIKE '%Ci_Neww%'"</code></pre></div>
+<p><strong>Target now has the component</strong> (list grew from 7 to 8 CIs), and these SourceMember rows, all above the earlier max of 220:</p>
+<div class="tw"><table>
+  <thead><tr><th>Counter</th><th>MemberName</th></tr></thead>
+  <tbody>
+    <tr><td>224</td><td><code>Ci_Neww</code></td></tr>
+    <tr><td>226</td><td><code>Ci_Neww.DataSourceGroup__c</code></td></tr>
+    <tr><td>228</td><td><code>Ci_Neww.RecordCount__c</code></td></tr>
+    <tr><td><strong>231</strong></td><td><strong><code>default.Ci_Neww</code></strong></td></tr>
+    <tr><td>232</td><td><code>Ci_Neww_DataSourceGroup_map_&hellip;</code></td></tr>
+  </tbody>
+</table></div>
+<p><strong>Source is unchanged</strong>: 171, 173, 175, 178, 179, exactly as at Step 1.</p>
+</section>
+
+<section aria-labelledby="s5">
+<h2 id="s5">5. What changed where: the whole run in one table</h2>
+<p class="mlegend" aria-label="Matrix legend">
+  <span><span class="sw chg"></span>Highlighted: this cell actually changes</span>
+  <span><span class="sw mute"></span>Muted: none / same / unchanged</span>
+</p>
+<div class="tw"><table class="matrix">
+  <thead><tr>
+    <th scope="col">Step</th>
+    <th scope="col"><span class="pl a">A</span>A: Source SourceMember</th>
+    <th scope="col"><span class="pl b">B</span>B: Pointer file</th>
+    <th scope="col"><span class="pl c">C</span>C: Local files / git</th>
+    <th scope="col"><span class="pl d">D</span>D: Target org</th>
+  </tr></thead>
+  <tbody>
+    <tr><td>1 Query</td><td data-s="info">CI = 178 (max 181, seen after Step 2)</td><td data-s="same">n/a</td><td data-s="same">none</td><td data-s="info">no CI; max 220</td></tr>
+    <tr><td>2 Retrieve preview</td><td data-s="same">same</td><td data-s="chg" class="b"><strong>created</strong>: CI inOrg 178, pulled <code>null</code></td><td data-s="same">none</td><td data-s="same">same</td></tr>
+    <tr><td>3 Retrieve</td><td data-s="same">same</td><td data-s="chg" class="b">CI pulled <strong>null &rarr; 178</strong></td><td data-s="chg" class="c"><strong>2 files created</strong></td><td data-s="same">same</td></tr>
+    <tr><td>4 Commit</td><td data-s="same">same</td><td data-s="same">same</td><td data-s="chg" class="c"><strong>commit 05bad6a</strong></td><td data-s="same">same</td></tr>
+    <tr><td>5 Diff</td><td data-s="same">same</td><td data-s="same">same</td><td data-s="same">same</td><td data-s="same">same</td></tr>
+    <tr><td>7 Deploy preview</td><td data-s="same">same</td><td data-s="same">same (source)</td><td data-s="same">same</td><td data-s="same">same (no conflicts); a target pointer file exists afterwards</td></tr>
+    <tr><td>8 Deploy</td><td data-s="same"><strong>unchanged</strong></td><td data-s="same"><strong>unchanged</strong></td><td data-s="same">unchanged</td><td data-s="chg" class="d"><strong>CI created; rows 224&ndash;232</strong></td></tr>
+  </tbody>
+</table></div>
+
+<figure>
+<div class="fig"><div class="min">
+<svg viewBox="0 0 1320 780" role="img" aria-labelledby="f2t f2d">
+  <title id="f2t">Sequence: who writes what</title>
+  <desc id="f2d">Five participants: Source org, sf CLI, Pointer file (.sf), Local project (files + git), Target org. Twelve numbered messages: retrieve preview; read SourceMember; record inOrg=178, pulled=null; retrieve start -m CI; Ci_Neww.json + Ci_Neww.meta.json returned to the local project; set pulled = 178; git commit (05bad6a); git diff main..feature/ci_neww; deploy preview (check); no conflicts, 1 file; deploy start; CI created, SourceMember rows 224-232 in the target. The source org is unchanged at the end.</desc>
+  <defs><marker id="f2h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="arh" d="M0 0L10 5L0 10z"/></marker></defs>
+
+  <!-- lifelines -->
+  <line class="life" x1="110" y1="62" x2="110" y2="765"/>
+  <line class="life" x1="330" y1="62" x2="330" y2="765"/>
+  <line class="life" x1="550" y1="62" x2="550" y2="765"/>
+  <line class="life" x1="770" y1="62" x2="770" y2="765"/>
+  <line class="life" x1="990" y1="62" x2="990" y2="765"/>
+
+  <!-- heads -->
+  <rect class="hd a nd" x="20" y="14" width="180" height="48" rx="8"/><circle class="bd a" cx="38" cy="22" r="13"/><text class="bt a" x="38" y="27" text-anchor="middle" font-size="13">A</text>
+  <text class="t b" x="115" y="44" text-anchor="middle">Source org</text>
+  <rect class="hd n nd" x="240" y="14" width="180" height="48" rx="8"/>
+  <text class="t b" x="330" y="44" text-anchor="middle">sf CLI</text>
+  <rect class="hd b nd" x="460" y="14" width="180" height="48" rx="8"/><circle class="bd b" cx="478" cy="22" r="13"/><text class="bt b" x="478" y="27" text-anchor="middle" font-size="13">B</text>
+  <text class="t b" x="555" y="44" text-anchor="middle" style="font-size:14px">Pointer file (.sf)</text>
+  <rect class="hd c nd" x="665" y="8" width="210" height="60" rx="8"/><circle class="bd c" cx="685" cy="18" r="13"/><text class="bt c" x="685" y="23" text-anchor="middle" font-size="13">C</text>
+  <text class="t b" x="775" y="33" text-anchor="middle" style="font-size:14px">Local project</text>
+  <text class="t s" x="775" y="53" text-anchor="middle">(files + git)</text>
+  <rect class="hd d nd" x="900" y="14" width="180" height="48" rx="8"/><circle class="bd d" cx="918" cy="22" r="13"/><text class="bt d" x="918" y="27" text-anchor="middle" font-size="13">D</text>
+  <text class="t b" x="995" y="44" text-anchor="middle">Target org</text>
+
+  <!-- note over S -->
+  <rect class="note" x="20" y="80" width="180" height="30" rx="6"/>
+  <text class="t s note-t" x="110" y="100" text-anchor="middle">SourceMember: CI = 178</text>
+
+  <!-- 1 L->S -->
+  <line class="ar" x1="766" y1="142" x2="114" y2="142" marker-end="url(#f2h)"/>
+  <text class="t s halo" x="440" y="133" text-anchor="middle"><tspan class="num">1</tspan>  retrieve preview</text>
+  <!-- 2 C->S -->
+  <line class="ar" x1="326" y1="188" x2="114" y2="188" marker-end="url(#f2h)"/>
+  <text class="t s halo" x="220" y="179" text-anchor="middle"><tspan class="num">2</tspan>  read SourceMember</text>
+  <!-- 3 C-->P -->
+  <line class="ar dash" x1="334" y1="234" x2="546" y2="234" marker-end="url(#f2h)"/>
+  <text class="t s halo" x="440" y="225" text-anchor="middle"><tspan class="num">3</tspan>  record inOrg=178, pulled=null</text>
+  <!-- 4 L->S -->
+  <line class="ar" x1="766" y1="280" x2="114" y2="280" marker-end="url(#f2h)"/>
+  <text class="t s halo" x="440" y="271" text-anchor="middle"><tspan class="num">4</tspan>  retrieve start -m CI</text>
+  <!-- 5 S-->L -->
+  <line class="ar dash" x1="114" y1="326" x2="766" y2="326" marker-end="url(#f2h)"/>
+  <text class="t s halo" x="440" y="317" text-anchor="middle"><tspan class="num">5</tspan>  Ci_Neww.json + Ci_Neww.meta.json</text>
+  <!-- 6 C-->P -->
+  <line class="ar dash" x1="334" y1="372" x2="546" y2="372" marker-end="url(#f2h)"/>
+  <text class="t s halo" x="440" y="363" text-anchor="middle"><tspan class="num">6</tspan>  set pulled = 178</text>
+  <!-- 7 L->L -->
+  <path class="ar" d="M770 418 H815 V440 H774" marker-end="url(#f2h)"/>
+  <text class="t s halo" x="826" y="434"><tspan class="num">7</tspan>  git commit (05bad6a)</text>
+  <!-- 8 L->L -->
+  <path class="ar" d="M770 472 H815 V494 H774" marker-end="url(#f2h)"/>
+  <text class="t s halo" x="826" y="488"><tspan class="num">8</tspan>  git diff main..feature/ci_neww</text>
+  <!-- 9 L->T -->
+  <line class="ar" x1="774" y1="534" x2="986" y2="534" marker-end="url(#f2h)"/>
+  <text class="t s halo" x="880" y="525" text-anchor="middle"><tspan class="num">9</tspan>  deploy preview (check)</text>
+  <!-- 10 T-->L -->
+  <line class="ar dash" x1="986" y1="580" x2="774" y2="580" marker-end="url(#f2h)"/>
+  <text class="t s halo" x="880" y="571" text-anchor="middle"><tspan class="num">10</tspan>  no conflicts, 1 file</text>
+  <!-- 11 L->T -->
+  <line class="ar" x1="774" y1="626" x2="986" y2="626" marker-end="url(#f2h)"/>
+  <text class="t s halo" x="880" y="617" text-anchor="middle"><tspan class="num">11</tspan>  deploy start</text>
+  <!-- 12 T-->T -->
+  <path class="ar dash" d="M990 672 H1035 V694 H994" marker-end="url(#f2h)"/>
+  <text class="t s halo" x="1046" y="688"><tspan class="num">12</tspan>  CI created, SourceMember rows 224-232</text>
+
+  <!-- note over S end -->
+  <rect class="note" x="20" y="726" width="180" height="30" rx="6"/>
+  <text class="t s note-t" x="110" y="746" text-anchor="middle">unchanged</text>
+</svg>
+</div></div>
+<figcaption>Solid arrows are requests; dashed arrows are returns and records.</figcaption>
+</figure>
+</section>
+
+<section aria-labelledby="s6">
+<h2 id="s6">6. The questions, answered</h2>
+
+<h3 id="q1">Q1. What is not in my local project, and what is in the source org?</h3>
+<p>Locally you have only what is committed in <code>proj/force-app</code>. At the start that was nothing. The org's contents are listed by the preview:</p>
+<div class="code" data-lang="bash"><pre><code>sf project retrieve preview -o st-dec2</code></pre></div>
+<p>It listed <strong>61 items</strong> the project did not have. The last five were the Ci_Neww rows (CustomObject, 2 CustomFields, FieldSrcTrgtRelationship, CalculatedInsight); we did not review the other 56. The preview lists tracked changes only; for a full list of one type use <code>sf org list metadata -m &lt;Type&gt;</code>. The "remote change" test the CLI applies is simple: a component is a change you have not pulled if the pointer's <code>serverRevisionCounter</code> differs from <code>lastRetrievedFromServer</code>.</p>
+
+<h3 id="q2">Q2. How do I get things onto local? Can I pick specific ones?</h3>
+<p>Yes, by naming them. Only the first row was run here; the others are standard <code>sf</code> options, untested for Data 360 types:</p>
+<div class="tw wide"><table>
+  <thead><tr><th>Want</th><th>Command</th></tr></thead>
+  <tbody>
+    <tr><td>One component (<strong>what we ran</strong>)</td><td><code>sf project retrieve start -o st-dec2 -m "CalculatedInsight:default.Ci_Neww"</code></td></tr>
+    <tr class="nrrow"><td>Several</td><td>repeat <code>-m</code> for each <span class="nrb">Not run in this demo</span></td></tr>
+    <tr class="nrrow"><td>Everything the preview listed</td><td><code>sf project retrieve start -o st-dec2</code> (no <code>-m</code>) <span class="nrb">Not run in this demo</span></td></tr>
+    <tr class="nrrow"><td>A list from a file</td><td><code>sf project retrieve start -o st-dec2 -x delta.xml</code> <span class="nrb">Not run in this demo</span></td></tr>
+  </tbody>
+</table></div>
+<p>We used <code>-m</code> for one CI. The retrieve printed <strong>one</strong> component, <code>default.Ci_Neww</code>, and produced two files (the CI's definition and its metadata sidecar). The object, fields and mapping listed by the preview were not retrieved as separate files. After the deploy the target had rows for them (224&ndash;232); we did not verify which process created them. <span class="nrb">Not verified</span></p>
+
+<h3 id="q3">Q3. Why do we need a commit step?</h3>
+<ul>
+  <li>It turns "files that happen to be on disk" into <strong>one named change set</strong>: <code>Ci_Neww from dec2</code>.</li>
+  <li>New files are untracked, so <code>git diff</code> shows nothing for them until they are committed (or staged). The commit gives the diff its "after" side.</li>
+  <li>It is reviewable (a colleague can read it) and <strong>revertible</strong> (<code>git revert</code> undoes it).</li>
+  <li>It is the history you can point at later: what went to production, from which org.</li>
+</ul>
+<aside class="callout nr"><p><strong class="ct">Honest note</strong> <span class="nrb">Not run in this demo</span> as far as we know the <code>sf</code> CLI does not require a commit, since <code>deploy</code> reads the files on disk, but we did not test deploying without one. We commit because it makes review, rollback and audit possible.</p></aside>
+
+<h3 id="q4">Q4. How was the git repository set up?</h3>
+<div class="code" data-lang="bash"><pre><code>sf project generate -n proj      # creates the project, including .gitignore
+cd proj
+git init -b main                 # creates the .git folder, branch "main"
+git add -A
+git commit -m "empty project"    # f330d5a, the baseline
+git checkout -b feature/ci_neww  # all work happens on this branch</code></pre></div>
+<p><code>.gitignore</code> already lists <code>.sf/</code> and <code>.sfdx/</code>, so the <strong>pointer file is never committed</strong>. That is intentional: it describes one machine's view of one org.</p>
+
+<h3 id="q5">Q5. Where are the retrieved files saved?</h3>
+<div class="code" data-lang="tree"><pre><code>proj/
+└── force-app/                                   &lt;- packageDirectories in sfdx-project.json
+    └── main/default/
+        └── d360/dataspace/default/              &lt;- Data 360, dataspace "default"
+            └── calculatedInsights/
+                ├── Ci_Neww.json                 &lt;- the definition (name, SQL expression, schedule)
+                └── Ci_Neww.meta.json            &lt;- dependencies and outputs</code></pre></div>
+<p>Where <code>force-app</code> comes from: <code>sfdx-project.json</code> declares it as the default package directory. The <code>d360/dataspace/&lt;dataspace&gt;/&lt;type&gt;/</code> layout is how the Data 360 plugin lays out its components.</p>
+
+<h3 id="q6">Q6. Where are the files committed?</h3>
+<p>In the <strong>local git repository</strong>, the hidden <code>proj/.git</code> folder, on branch <code>feature/ci_neww</code>, as commit <strong><code>05bad6a</code></strong>. The two files stay at the path above; the commit stores a snapshot of them inside <code>.git</code>. Nothing goes to any org or to any remote; <code>git commit</code> is local only.</p>
+
+<figure>
+<div class="fig"><div class="min sq">
+<svg viewBox="0 0 860 270" role="img" aria-labelledby="f3t f3d">
+  <title id="f3t">Git graph: two commits, branch feature/ci_neww</title>
+  <desc id="f3d">Commit f330d5a "empty project" on main. Branch feature/ci_neww leaves it and carries commit 05bad6a "Ci_Neww from dec2". The command git diff main..feature/ci_neww compares these two commits.</desc>
+  <defs><marker id="f3h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="arh" d="M0 0L10 5L0 10z"/></marker></defs>
+
+  <!-- lanes -->
+  <path d="M40 80 H640" stroke="var(--c)" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M180 80 C 240 80, 260 180, 340 180 H640" stroke="var(--b)" stroke-width="5" fill="none" stroke-linecap="round"/>
+
+  <!-- commits -->
+  <circle cx="180" cy="80" r="14" fill="var(--c-bg)" stroke="var(--c)" stroke-width="5"/>
+  <circle cx="340" cy="180" r="14" fill="var(--b-bg)" stroke="var(--b)" stroke-width="5"/>
+  <text class="mono t b halo" x="180" y="42" text-anchor="middle">f330d5a</text>
+  <text class="t s dim halo" x="180" y="60" text-anchor="middle">empty project</text>
+  <text class="mono t b halo" x="340" y="226" text-anchor="middle">05bad6a</text>
+  <text class="t s dim halo" x="340" y="246" text-anchor="middle">Ci_Neww from dec2</text>
+
+  <!-- branch pills -->
+  <rect x="660" y="62" width="70" height="36" rx="18" fill="var(--c-bg)" stroke="var(--c)" stroke-width="2"/>
+  <text class="mono t b" x="695" y="86" text-anchor="middle" style="fill:var(--c)">main</text>
+  <rect x="660" y="162" width="180" height="36" rx="18" fill="var(--b-bg)" stroke="var(--b)" stroke-width="2"/>
+  <text class="mono t b" x="750" y="186" text-anchor="middle" style="fill:var(--b);font-size:14px">feature/ci_neww</text>
+
+  <!-- diff bracket -->
+  <path class="ar dash" d="M470 82 V176" marker-start="url(#f3h)" marker-end="url(#f3h)"/>
+  <text class="mono t s halo" x="482" y="134" style="font-size:12.5px">git diff main..feature/ci_neww</text>
+</svg>
+</div></div>
+<figcaption>The branch is <code>feature/ci_neww</code>.</figcaption>
+</figure>
+
+<h3 id="q7">Q7. Between which things is the diff taken? How is the command used?</h3>
+<div class="code" data-lang="bash"><pre><code>git diff --name-status main..feature/ci_neww</code></pre></div>
+<p>It compares two <strong>commits in your local git history</strong>, not any org:</p>
+<div class="tw"><table>
+  <thead><tr><th>Side</th><th>What it is</th><th>Contents</th></tr></thead>
+  <tbody>
+    <tr><td><code>main</code> (<code>f330d5a</code>)</td><td>before</td><td>empty project</td></tr>
+    <tr><td><code>feature/ci_neww</code> (<code>05bad6a</code>)</td><td>after</td><td>+ <code>Ci_Neww.json</code>, <code>Ci_Neww.meta.json</code></td></tr>
+  </tbody>
+</table></div>
+<p>Why not plain <code>git diff</code>? Without <code>main..feature/ci_neww</code> it only shows edits to files git already tracks, and these files were new. Reading it: <code>A</code> = added, <code>M</code> = modified, <code>D</code> = deleted. The second form, <code>git diff main..feature/ci_neww</code>, prints the full lines. To limit it to one file: <code>-- '*Ci_Neww.json'</code>. In a pager, press <code>q</code> to quit.</p>
+
+<h3 id="q8">Q8. How do we know what is present in the target org?</h3>
+<p>Three ways. None writes to the org (the preview may write local CLI state):</p>
+<div class="code" data-lang="bash"><pre><code>sf org list metadata -m CalculatedInsight -o st-tgt         # is it there? (by name)
+sf data query --use-tooling-api -o st-tgt -q "SELECT RevisionCounter, MemberName, IsNameObsolete FROM SourceMember WHERE MemberName LIKE '%Ci_Neww%'"   # does the target have a change-log row for it?
+sf project deploy preview -x delta.xml -o st-tgt            # what would a deploy do?</code></pre></div>
+<p>For Ci_Neww: not in the list, 0 SourceMember rows, so a brand-new component for the target.</p>
+
+<h3 id="q9">Q9. Are we not taking the difference with the target org?</h3>
+<p><strong>No, not in the diff.</strong> The diff (Q7) only compares two local commits. What we did against the target was an <strong>existence and conflict check</strong>:</p>
+<ul>
+  <li><code>org list metadata</code> and the SourceMember query tell you whether the component exists there.</li>
+  <li><code>deploy preview</code> tells you whether the target has changed it since the CLI last looked (a conflict).</li>
+</ul>
+<p>None of these shows a line-by-line comparison of the source definition against the target's. If you need that (for a component that already exists in both), retrieve the target's copy into a scratch folder and compare the files, for example <code>sf project retrieve start -o st-tgt -m "CalculatedInsight:default.Ci_Neww" --output-dir /tmp/tgt</code> then <code>git diff --no-index /tmp/tgt/&lt;path&gt; force-app/&lt;path&gt;</code>. We did not do this because the component was new. <span class="nrb">Not run in this demo</span></p>
+
+<h3 id="q10">Q10. What does deploy preview do?</h3>
+<p>It works out what a deploy of your list would do, using the CLI's tracking data for the target and what it reads from the org. It writes nothing to the target. It reports:</p>
+<ul>
+  <li>the <strong>files that would be sent</strong> (here: 1);</li>
+  <li><strong>conflicts</strong>: a component changed in the target since the CLI last recorded it (for a brand-new component like ours it reported none; behaviour on existing components is by design, not observed here); <span class="nrb">Not verified</span></li>
+  <li><strong>deletes</strong>: anything that would be removed (none).</li>
+</ul>
+<p>It does <strong>not</strong> prove the deploy will succeed. Dependencies and validation are only exercised by a real deploy (a <code>--dry-run</code> option exists; we did not run it). <span class="nrb">Not run in this demo</span></p>
+
+<h3 id="q11">Q11. How do we choose what goes to the target?</h3>
+<p>By what we list. We used a manifest, <code>delta.xml</code>, naming one component. Alternatives:</p>
+<div class="tw wide"><table>
+  <thead><tr><th>Choice</th><th>Command</th></tr></thead>
+  <tbody>
+    <tr class="nrrow"><td>One component (not run for Data 360 types)</td><td><code>sf project deploy start -m "CalculatedInsight:default.Ci_Neww" -o st-tgt</code> <span class="nrb">Not run in this demo</span></td></tr>
+    <tr><td>A manifest</td><td><code>sf project deploy start -x delta.xml -o st-tgt</code> (<strong>what we ran</strong>)</td></tr>
+    <tr class="nrrow"><td>A folder (not run for Data 360 types)</td><td><code>sf project deploy start -d force-app/... -o st-tgt</code> <span class="nrb">Not run in this demo</span></td></tr>
+  </tbody>
+</table></div>
+<p>The list is what you ask to send; the deploy list is separate from the diff, and retrieving more later does not widen it. Data 360 also adds items of its own (2 components, 7 files for our 1-item list, not broken down). We ran only the manifest form.</p>
+
+<h3 id="q14">Q14. How do we check the deploy status?</h3>
+<div class="tw wide"><table>
+  <thead><tr><th>What</th><th>How</th><th>We saw</th></tr></thead>
+  <tbody>
+    <tr><td>Immediate result</td><td>output of <code>deploy start</code></td><td><code>Status: Succeeded</code>, 2/2 components</td></tr>
+    <tr><td>Full report</td><td><code>sf project deploy report -o st-tgt --job-id &lt;id&gt;</code></td><td>Succeeded, 0 errors</td></tr>
+    <tr><td>Data 360 post-deploy step</td><td><code>Deploy Extensions</code> block</td><td><code>DevOpsPostDeployFlow</code>: InProgress, then <strong>Succeeded</strong></td></tr>
+    <tr><td>Is it really there?</td><td><code>org list metadata</code> + SourceMember query</td><td>in the list; rows 224&ndash;232</td></tr>
+  </tbody>
+</table></div>
+<p>Always use <code>--job-id</code> with the id printed by <code>deploy start</code>.</p>
+</section>
+
+<section aria-labelledby="s7" class="nrsec">
+<h2 id="s7">7. Not run in this demo: what to expect next <span class="nrb" style="font-size:.8rem">Not run in this demo</span></h2>
+<div class="nrblock">
+<aside class="callout nr"><p><strong class="ct">Not run</strong> Two situations we did <strong>not</strong> run. What follows is how the tooling is designed to behave, not something we observed. Run it before presenting it as fact.</p></aside>
+
+<p><strong>A. The component already exists in the target.</strong></p>
+<ul>
+  <li>A deploy makes the target's component match your files; it does not skip an existing component.</li>
+  <li><code>deploy preview</code> is where a <strong>conflict</strong> appears: the target's copy changed since the CLI last recorded it. A conflict stops the deploy until you resolve it or pass <code>--ignore-conflicts</code>. (Because our target pointer was not updated by the deploy, a second deploy may report a conflict that is really our own first deploy.)</li>
+  <li>After a successful deploy, the target's SourceMember row for the component should move to a higher counter.</li>
+</ul>
+
+<p><strong>B. It exists in the target, and the source has since changed.</strong> The same loop repeats, and the pointer tells you when:</p>
+
+<figure>
+<div class="fig"><div class="min sq">
+<svg viewBox="0 0 760 790" role="img" aria-labelledby="f4t f4d">
+  <title id="f4t">The source changed again: the loop</title>
+  <desc id="f4d">Six steps. Edit the CI in the source org. The source SourceMember row goes up (178 to a higher number). Retrieve preview: serverRevisionCounter is above lastRetrievedFromServer (178), so it is a remote change. Retrieve start -m: local files are overwritten, lastRetrievedFromServer = new number. git diff before commit shows the edited lines as M. git commit, then deploy preview and deploy start. The same loop repeats.</desc>
+  <defs><marker id="f4h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="arh" d="M0 0L10 5L0 10z"/></marker></defs>
+
+  <!-- A -->
+  <rect class="nd a" x="60" y="20" width="560" height="64" rx="10"/>
+  <circle class="bd a" cx="60" cy="20" r="14"/><text class="bt a" x="60" y="25" text-anchor="middle" font-size="13">A</text>
+  <text class="t" x="340" y="58" text-anchor="middle">Edit the CI in the source org</text>
+  <line class="ar" x1="340" y1="86" x2="340" y2="134" marker-end="url(#f4h)"/>
+  <!-- B -->
+  <rect class="nd a" x="60" y="136" width="560" height="74" rx="10"/>
+  <circle class="bd a" cx="60" cy="136" r="14"/><text class="bt a" x="60" y="141" text-anchor="middle" font-size="13">A</text>
+  <text class="t" x="340" y="168" text-anchor="middle">Source SourceMember row goes up</text>
+  <text class="t s dim" x="340" y="192" text-anchor="middle">(178 to a higher number)</text>
+  <line class="ar" x1="340" y1="212" x2="340" y2="260" marker-end="url(#f4h)"/>
+  <!-- C -->
+  <rect class="nd b" x="60" y="262" width="560" height="100" rx="10"/>
+  <circle class="bd b" cx="60" cy="262" r="14"/><text class="bt b" x="60" y="267" text-anchor="middle" font-size="13">B</text>
+  <text class="t" x="340" y="294" text-anchor="middle">retrieve preview:</text>
+  <text class="t" x="340" y="318" text-anchor="middle">serverRevisionCounter is above lastRetrievedFromServer (178),</text>
+  <text class="t" x="340" y="342" text-anchor="middle">so it is a remote change</text>
+  <line class="ar" x1="340" y1="364" x2="340" y2="412" marker-end="url(#f4h)"/>
+  <!-- D -->
+  <rect class="nd c" x="60" y="414" width="560" height="84" rx="10"/>
+  <circle class="bd c" cx="60" cy="414" r="14"/><text class="bt c" x="60" y="419" text-anchor="middle" font-size="13">C</text>
+  <circle class="bd b" cx="90" cy="414" r="14"/><text class="bt b" x="90" y="419" text-anchor="middle" font-size="13">B</text>
+  <text class="t" x="340" y="448" text-anchor="middle">retrieve start -m ...</text>
+  <text class="t" x="340" y="472" text-anchor="middle">local files are overwritten, lastRetrievedFromServer = new number</text>
+  <line class="ar" x1="340" y1="500" x2="340" y2="548" marker-end="url(#f4h)"/>
+  <!-- E -->
+  <rect class="nd c" x="60" y="550" width="560" height="64" rx="10"/>
+  <circle class="bd c" cx="60" cy="550" r="14"/><text class="bt c" x="60" y="555" text-anchor="middle" font-size="13">C</text>
+  <text class="t" x="340" y="588" text-anchor="middle">git diff (before commit) shows the edited lines as M</text>
+  <line class="ar" x1="340" y1="616" x2="340" y2="664" marker-end="url(#f4h)"/>
+  <!-- F -->
+  <rect class="nd d" x="60" y="666" width="560" height="64" rx="10"/>
+  <circle class="bd c" cx="60" cy="666" r="14"/><text class="bt c" x="60" y="671" text-anchor="middle" font-size="13">C</text>
+  <circle class="bd d" cx="90" cy="666" r="14"/><text class="bt d" x="90" y="671" text-anchor="middle" font-size="13">D</text>
+  <text class="t" x="340" y="704" text-anchor="middle">git commit, then deploy preview and deploy start</text>
+
+  <!-- return loop -->
+  <path class="ar dash" d="M622 698 H700 V52 H624" marker-end="url(#f4h)"/>
+  <text class="t s halo" transform="translate(722 380) rotate(90)" text-anchor="middle">the same loop repeats</text>
+  <text class="t s dim" x="340" y="770" text-anchor="middle">Not run in this demo</text>
+</svg>
+</div></div>
+<figcaption>The lettered circles mark which of the four places each step touches. Expected behaviour, not observed.</figcaption>
+</figure>
+
+<ul>
+  <li>If you edited the local files too, retrieve reports a conflict.</li>
+  <li>After committing, use <code>git diff HEAD~1</code> to see just this edit. <code>git diff main..feature/ci_neww</code> would still show the whole file as added, because we never merged the branch into <code>main</code>.</li>
+</ul>
+</div>
+</section>
+
+<section aria-labelledby="s8">
+<h2 id="s8">8. Things that went wrong, and why</h2>
+<div class="tw wide"><table>
+  <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+  <tbody>
+    <tr><td><code>lastRetrievedFromServer</code> stays <code>null</code> after retrieve</td><td>tracking is off for that org</td><td><code>sf org enable tracking -o &lt;alias&gt;</code> <strong>before</strong> the first retrieve</td></tr>
+    <tr><td><code>405 Only POST allowed</code> on <code>org list metadata</code></td><td>the org was added with its <strong>UI</strong> hostname (<code>lightning.force-com</code>)</td><td>log in again with the API hostname (<code>my.salesforce-com</code>)</td></tr>
+    <tr><td><code>503 upstream connection refused</code></td><td>seen on earlier runs, a transient proxy error (not hit in this run)</td><td>wait a few minutes, rerun</td></tr>
+    <tr><td>Pointer file not found</td><td>nothing has synced yet</td><td>for the source org the first <code>retrieve preview</code> created it</td></tr>
+    <tr><td><code>deploy report --use-most-recent</code> shows an old deploy</td><td>seen on an earlier run: it reports the CLI's last remembered job</td><td>pass <code>--job-id</code></td></tr>
+    <tr><td>"Updating Source Tracking: Skipped" after deploy</td><td>observed; tracking was not enabled on the target</td><td>the target SourceMember rows are the proof</td></tr>
+  </tbody>
+</table></div>
+</section>
+
+<section aria-labelledby="s9">
+<h2 id="s9">9. Appendix</h2>
+
+<h3>All commands, in order</h3>
+<div class="code" data-lang="bash"><pre><code># setup
+sf project generate -n proj &amp;&amp; cd proj
+git init -b main &amp;&amp; git add -A &amp;&amp; git commit -m "empty project"
+git checkout -b feature/ci_neww
+sf org enable tracking -o st-dec2
+
+# 1  look
+sf data query --use-tooling-api -o st-dec2 -q "SELECT RevisionCounter, MemberName, IsNewMember, IsNameObsolete FROM SourceMember WHERE MemberName LIKE '%Ci_Neww%'"
+sf org list metadata -m CalculatedInsight -o st-tgt
+sf data query --use-tooling-api -o st-tgt  -q "SELECT RevisionCounter, MemberName FROM SourceMember ORDER BY RevisionCounter DESC LIMIT 1"
+
+# 2  preview  3  retrieve
+sf project retrieve preview -o st-dec2
+sf project retrieve start   -o st-dec2 -m "CalculatedInsight:default.Ci_Neww"
+
+# 4  commit  5  diff
+git add force-app &amp;&amp; git commit -m "Ci_Neww from dec2"
+git diff --name-status main..feature/ci_neww
+
+# 6  deploy list  7  preview  8  deploy  9  status
+cat &gt; delta.xml  # (contents in section 4, step 6)
+sf project deploy preview -x delta.xml -o st-tgt
+sf project deploy start   -x delta.xml -o st-tgt
+sf project deploy report  -o st-tgt --job-id &lt;id&gt;
+
+# 10 verify
+sf org list metadata -m CalculatedInsight -o st-tgt
+sf data query --use-tooling-api -o st-tgt  -q "SELECT RevisionCounter, MemberName, IsNewMember, IsNameObsolete FROM SourceMember WHERE MemberName LIKE '%Ci_Neww%'"
+sf data query --use-tooling-api -o st-dec2 -q "SELECT RevisionCounter, MemberName FROM SourceMember WHERE MemberName LIKE '%Ci_Neww%'"</code></pre></div>
+
+<h3>Project layout after the run</h3>
+<div class="code" data-lang="tree"><pre><code>proj/
+├── .git/                      local git history (commit 05bad6a)
+├── .gitignore                 ignores .sf/, .sfdx/
+├── .sf/orgs/&lt;orgId&gt;/          CLI memory, one folder per org
+│   ├── maxRevision.json       the pointer file
+│   └── localSourceTracking/   hidden shadow git used for conflict detection
+├── sfdx-project.json          declares force-app as the package directory
+├── delta.xml                  the deploy list
+└── force-app/main/default/d360/dataspace/default/calculatedInsights/
+    ├── Ci_Neww.json
+    └── Ci_Neww.meta.json</code></pre></div>
+
+<h3>Honest limits of this example</h3>
+<aside class="callout nr"><ul style="margin:0;padding-left:1.2rem">
+  <li>One component, created fresh in the target. The update path (section 7) was <strong>not</strong> run. <span class="nrb">Not run in this demo</span></li>
+  <li>The target's pointer file has no Ci_Neww entry after the deploy; the SourceMember rows are the evidence.</li>
+  <li>Counter values are specific to these orgs; the behaviour (up-only, per-org) is the point.</li>
+</ul></aside>
+</section>
+</main>
+</div>
+
+<script>
+(function(){
+  // copy buttons + language tags + comment dimming
+  document.querySelectorAll('.code').forEach(function(box){
+    var pre = box.querySelector('pre'), code = box.querySelector('code');
+    var lang = box.getAttribute('data-lang');
+    if(lang){ var l=document.createElement('span'); l.className='lang'; l.textContent=lang; l.setAttribute('aria-hidden','true'); box.appendChild(l); }
+    var raw = code.textContent;
+    if(lang==='bash'){
+      code.innerHTML = code.innerHTML.replace(/(^|\s)(#[^\n]*)/g, '$1<span class="cm">$2</span>');
+    }
+    var b=document.createElement('button'); b.type='button'; b.className='copy';
+    b.textContent='Copy'; b.setAttribute('aria-label','Copy '+(lang||'code')+' block to clipboard');
+    b.addEventListener('click',function(){
+      var done=function(ok){ b.textContent= ok?'Copied':'Press Ctrl+C'; b.classList.toggle('done',ok); setTimeout(function(){b.textContent='Copy';b.classList.remove('done');},1800); };
+      if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(raw).then(function(){done(true)},function(){fallback()}); }
+      else fallback();
+      function fallback(){
+        var t=document.createElement('textarea'); t.value=raw; t.style.position='fixed'; t.style.opacity='0'; document.body.appendChild(t); t.select();
+        var ok=false; try{ok=document.execCommand('copy');}catch(e){} document.body.removeChild(t); done(ok);
+      }
+    });
+    box.appendChild(b);
+  });
+  // scrollable tables reachable by keyboard
+  document.querySelectorAll('.tw,.fig').forEach(function(el){ el.setAttribute('tabindex','0'); });
+  document.querySelectorAll('.tw').forEach(function(el){ el.setAttribute('role','region'); el.setAttribute('aria-label','Table'); });
+  document.querySelectorAll('.fig').forEach(function(el){ el.setAttribute('role','region'); el.setAttribute('aria-label','Diagram'); });
+  // mobile toc
+  var toc=document.getElementById('toc'), tg=toc.querySelector('.toc-toggle');
+  tg.addEventListener('click',function(){ var o=toc.classList.toggle('open'); tg.setAttribute('aria-expanded',o); });
+  // scrollspy
+  var links={}; toc.querySelectorAll('a[href^="#"]').forEach(function(a){ var id=a.getAttribute('href').slice(1); if(!links[id]) links[id]=a; });
+  var heads=Object.keys(links).map(function(id){return document.getElementById(id);}).filter(Boolean);
+  var cur=null;
+  function setCur(id){ if(cur===id) return; if(cur&&links[cur]) links[cur].removeAttribute('aria-current'); cur=id; if(links[id]){ links[id].setAttribute('aria-current','true'); } }
+  function spy(){
+    var y=window.scrollY+120, best=heads[0];
+    heads.forEach(function(h){ if(h.getBoundingClientRect().top+window.scrollY<=y) best=h; });
+    if(best) setCur(best.id);
+  }
+  window.addEventListener('scroll',spy,{passive:true}); spy();
+})();
+</script>
+</body>
+</html>
